@@ -1,0 +1,31 @@
+[sqlfluff]
+dialect = snowflake
+templater = placeholder
+max_line_length = 120
+# LT02: sqlfluff wants DDL options (WAREHOUSE_SIZE = ..., COMMENT = ...) flush
+#       left; this repository indents them for readability.
+# LT05: long COMMENT strings and GRANT statements read better on one line.
+exclude_rules = LT02, LT05
+# Some recent Snowflake syntax is not in sqlfluff's grammar yet (CREATE OR ALTER
+# MASKING POLICY, stage ENCRYPTION, ML model grants, SHOW DATABASE ROLES).
+# Those statements are skipped; everything else is still linted.
+ignore = parsing
+
+[sqlfluff:templater:placeholder]
+# Snowflake CLI variables: <% name %>
+param_regex = <%\s*(?P<param_name>\w+)\s*%>
+demo_password = example-password
+loader_public_key = AAAA
+dbt_public_key = AAAA
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = upper
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = upper

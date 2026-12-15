@@ -1,0 +1,23 @@
+# Service user key pairs created by scripts/install.sh
+.keys/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+
+# Snowflake CLI / local secrets
+.env
+config.toml
+connections.toml
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

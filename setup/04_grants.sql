@@ -1,0 +1,210 @@
+-- =============================================================================
+-- 04_grants.sql
+-- Access roles (database roles, one read and one read-write per schema),
+-- their privileges, and which functional role gets which access role.
+--
+-- Run as: SOLENNE_PLATFORM_ADMIN. As owner of the databases and of the
+-- managed-access schemas, it may create database roles and define future
+-- grants without MANAGE GRANTS.
+-- Idempotent: CREATE OR ALTER DATABASE ROLE, GRANT is a no-op when it exists.
+--
+-- Naming: <database>.AR_<SCHEMA>_R / AR_<SCHEMA>_RW. Each _RW role includes
+-- the matching _R role. "ALL" grants cover existing objects, "FUTURE" grants
+-- cover objects created later (by dbt, the loader, deployments).
+--
+-- Matrix (functional role -> access roles):
+--   LOADER          RAW: LANDING_RW, POS_RW, MASTER_RW, FEEDBACK_RW
+--   TRANSFORMER     RAW: POS_R, MASTER_R, FEEDBACK_R
+--                   ANALYTICS: STAGING_RW, CORE_RW, MARTS_RW
+--   ANALYST         ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R
+--   REGION_MANAGER  ANALYTICS: MARTS_R           APPS: DASHBOARDS_R
+--   DATA_SCIENTIST  ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R, ML_RW
+-- =============================================================================
+
+USE ROLE solenne_platform_admin;
+
+-- #############################################################################
+-- SOLENNE_RAW
+-- RW means append: INSERT only. No UPDATE, DELETE or TRUNCATE: RAW keeps the
+-- data exactly as it was received.
+-- #############################################################################
+
+-- --- LANDING: stage and file formats ----------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_landing_r
+    COMMENT = 'Read files from the landing stage, use the file formats';
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_landing_rw
+    COMMENT = 'Read and write files in the landing stage';
+GRANT DATABASE ROLE solenne_raw.ar_landing_r TO DATABASE ROLE solenne_raw.ar_landing_rw;
+
+GRANT USAGE ON DATABASE solenne_raw TO DATABASE ROLE solenne_raw.ar_landing_r;
+GRANT USAGE ON SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
+GRANT READ ON ALL STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
+GRANT READ ON FUTURE STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
+GRANT USAGE ON ALL FILE FORMATS IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
+GRANT USAGE ON FUTURE FILE FORMATS IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
+
+GRANT WRITE ON ALL STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_rw;
+GRANT WRITE ON FUTURE STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_rw;
+
+-- --- POS ---------------------------------------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_pos_r COMMENT = 'Read SOLENNE_RAW.POS';
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_pos_rw COMMENT = 'Read and append to SOLENNE_RAW.POS';
+GRANT DATABASE ROLE solenne_raw.ar_pos_r TO DATABASE ROLE solenne_raw.ar_pos_rw;
+
+GRANT USAGE ON DATABASE solenne_raw TO DATABASE ROLE solenne_raw.ar_pos_r;
+GRANT USAGE ON SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_r;
+
+GRANT INSERT ON ALL TABLES IN SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_rw;
+GRANT INSERT ON FUTURE TABLES IN SCHEMA solenne_raw.pos TO DATABASE ROLE solenne_raw.ar_pos_rw;
+
+-- --- MASTER ------------------------------------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_master_r COMMENT = 'Read SOLENNE_RAW.MASTER';
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_master_rw COMMENT = 'Read and append to SOLENNE_RAW.MASTER';
+GRANT DATABASE ROLE solenne_raw.ar_master_r TO DATABASE ROLE solenne_raw.ar_master_rw;
+
+GRANT USAGE ON DATABASE solenne_raw TO DATABASE ROLE solenne_raw.ar_master_r;
+GRANT USAGE ON SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_r;
+
+GRANT INSERT ON ALL TABLES IN SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_rw;
+GRANT INSERT ON FUTURE TABLES IN SCHEMA solenne_raw.master TO DATABASE ROLE solenne_raw.ar_master_rw;
+
+-- --- FEEDBACK ----------------------------------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_feedback_r COMMENT = 'Read SOLENNE_RAW.FEEDBACK';
+CREATE OR ALTER DATABASE ROLE solenne_raw.ar_feedback_rw COMMENT = 'Read and append to SOLENNE_RAW.FEEDBACK';
+GRANT DATABASE ROLE solenne_raw.ar_feedback_r TO DATABASE ROLE solenne_raw.ar_feedback_rw;
+
+GRANT USAGE ON DATABASE solenne_raw TO DATABASE ROLE solenne_raw.ar_feedback_r;
+GRANT USAGE ON SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_r;
+
+GRANT INSERT ON ALL TABLES IN SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_rw;
+GRANT INSERT ON FUTURE TABLES IN SCHEMA solenne_raw.feedback TO DATABASE ROLE solenne_raw.ar_feedback_rw;
+
+
+-- #############################################################################
+-- SOLENNE_ANALYTICS
+-- RW means "can build models": CREATE TABLE / CREATE VIEW. The transformer
+-- role owns what it builds (dbt replaces and merges its own tables); readers
+-- get SELECT through the future grants of the _R roles.
+-- #############################################################################
+
+-- --- STAGING -----------------------------------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_analytics.ar_staging_r COMMENT = 'Read dbt staging views';
+CREATE OR ALTER DATABASE ROLE solenne_analytics.ar_staging_rw COMMENT = 'Build dbt staging models';
+GRANT DATABASE ROLE solenne_analytics.ar_staging_r TO DATABASE ROLE solenne_analytics.ar_staging_rw;
+
+GRANT USAGE ON DATABASE solenne_analytics TO DATABASE ROLE solenne_analytics.ar_staging_r;
+GRANT USAGE ON SCHEMA solenne_analytics.staging TO DATABASE ROLE solenne_analytics.ar_staging_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_analytics.staging TO DATABASE ROLE solenne_analytics.ar_staging_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_analytics.staging TO DATABASE ROLE solenne_analytics.ar_staging_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_analytics.staging TO DATABASE ROLE solenne_analytics.ar_staging_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_analytics.staging TO DATABASE ROLE solenne_analytics.ar_staging_r;
+
+GRANT CREATE TABLE, CREATE VIEW ON SCHEMA solenne_analytics.staging
+    TO DATABASE ROLE solenne_analytics.ar_staging_rw;
+
+-- --- CORE --------------------------------------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_analytics.ar_core_r COMMENT = 'Read dbt core facts and dimensions';
+CREATE OR ALTER DATABASE ROLE solenne_analytics.ar_core_rw COMMENT = 'Build dbt core models';
+GRANT DATABASE ROLE solenne_analytics.ar_core_r TO DATABASE ROLE solenne_analytics.ar_core_rw;
+
+GRANT USAGE ON DATABASE solenne_analytics TO DATABASE ROLE solenne_analytics.ar_core_r;
+GRANT USAGE ON SCHEMA solenne_analytics.core TO DATABASE ROLE solenne_analytics.ar_core_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_analytics.core TO DATABASE ROLE solenne_analytics.ar_core_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_analytics.core TO DATABASE ROLE solenne_analytics.ar_core_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_analytics.core TO DATABASE ROLE solenne_analytics.ar_core_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_analytics.core TO DATABASE ROLE solenne_analytics.ar_core_r;
+
+GRANT CREATE TABLE, CREATE VIEW ON SCHEMA solenne_analytics.core
+    TO DATABASE ROLE solenne_analytics.ar_core_rw;
+
+-- --- MARTS -------------------------------------------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_analytics.ar_marts_r COMMENT = 'Read dbt marts (reporting tables)';
+CREATE OR ALTER DATABASE ROLE solenne_analytics.ar_marts_rw COMMENT = 'Build dbt marts';
+GRANT DATABASE ROLE solenne_analytics.ar_marts_r TO DATABASE ROLE solenne_analytics.ar_marts_rw;
+
+GRANT USAGE ON DATABASE solenne_analytics TO DATABASE ROLE solenne_analytics.ar_marts_r;
+GRANT USAGE ON SCHEMA solenne_analytics.marts TO DATABASE ROLE solenne_analytics.ar_marts_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_analytics.marts TO DATABASE ROLE solenne_analytics.ar_marts_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_analytics.marts TO DATABASE ROLE solenne_analytics.ar_marts_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_analytics.marts TO DATABASE ROLE solenne_analytics.ar_marts_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_analytics.marts TO DATABASE ROLE solenne_analytics.ar_marts_r;
+
+GRANT CREATE TABLE, CREATE VIEW ON SCHEMA solenne_analytics.marts
+    TO DATABASE ROLE solenne_analytics.ar_marts_rw;
+
+
+-- #############################################################################
+-- SOLENNE_APPS
+-- #############################################################################
+
+-- --- DASHBOARDS: Streamlit apps are deployed by the platform admin role
+-- (snow streamlit deploy); readers only need USAGE on the app.
+CREATE OR ALTER DATABASE ROLE solenne_apps.ar_dashboards_r COMMENT = 'Open the Streamlit apps';
+GRANT USAGE ON DATABASE solenne_apps TO DATABASE ROLE solenne_apps.ar_dashboards_r;
+GRANT USAGE ON SCHEMA solenne_apps.dashboards TO DATABASE ROLE solenne_apps.ar_dashboards_r;
+GRANT USAGE ON FUTURE STREAMLITS IN SCHEMA solenne_apps.dashboards TO DATABASE ROLE solenne_apps.ar_dashboards_r;
+
+-- --- ML: models and their output tables -----------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_apps.ar_ml_r COMMENT = 'Read ML outputs';
+CREATE OR ALTER DATABASE ROLE solenne_apps.ar_ml_rw COMMENT = 'Train ML models and write their outputs';
+GRANT DATABASE ROLE solenne_apps.ar_ml_r TO DATABASE ROLE solenne_apps.ar_ml_rw;
+
+GRANT USAGE ON DATABASE solenne_apps TO DATABASE ROLE solenne_apps.ar_ml_r;
+GRANT USAGE ON SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_r;
+
+GRANT CREATE TABLE, CREATE VIEW ON SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_rw;
+GRANT CREATE SNOWFLAKE.ML.FORECAST ON SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_rw;
+GRANT CREATE SNOWFLAKE.ML.ANOMALY_DETECTION ON SCHEMA solenne_apps.ml TO DATABASE ROLE solenne_apps.ar_ml_rw;
+
+
+-- #############################################################################
+-- Functional roles <- access roles
+-- (SOLENNE_ADMIN has no access roles: only the platform admin role uses it.
+-- Later phases grant the task and alert privileges they need there.)
+-- #############################################################################
+
+-- LOADER: append to RAW, read and write the landing stage.
+GRANT DATABASE ROLE solenne_raw.ar_landing_rw TO ROLE solenne_loader;
+GRANT DATABASE ROLE solenne_raw.ar_pos_rw TO ROLE solenne_loader;
+GRANT DATABASE ROLE solenne_raw.ar_master_rw TO ROLE solenne_loader;
+GRANT DATABASE ROLE solenne_raw.ar_feedback_rw TO ROLE solenne_loader;
+
+-- TRANSFORMER: read RAW tables, build every ANALYTICS layer.
+GRANT DATABASE ROLE solenne_raw.ar_pos_r TO ROLE solenne_transformer;
+GRANT DATABASE ROLE solenne_raw.ar_master_r TO ROLE solenne_transformer;
+GRANT DATABASE ROLE solenne_raw.ar_feedback_r TO ROLE solenne_transformer;
+GRANT DATABASE ROLE solenne_analytics.ar_staging_rw TO ROLE solenne_transformer;
+GRANT DATABASE ROLE solenne_analytics.ar_core_rw TO ROLE solenne_transformer;
+GRANT DATABASE ROLE solenne_analytics.ar_marts_rw TO ROLE solenne_transformer;
+
+-- ANALYST: core and marts (customer PII masked by policy, see 06).
+GRANT DATABASE ROLE solenne_analytics.ar_core_r TO ROLE solenne_analyst;
+GRANT DATABASE ROLE solenne_analytics.ar_marts_r TO ROLE solenne_analyst;
+GRANT DATABASE ROLE solenne_apps.ar_dashboards_r TO ROLE solenne_analyst;
+
+-- REGION_MANAGER: marts (row access policy limits them to their region) and
+-- the dashboard.
+GRANT DATABASE ROLE solenne_analytics.ar_marts_r TO ROLE solenne_region_manager;
+GRANT DATABASE ROLE solenne_apps.ar_dashboards_r TO ROLE solenne_region_manager;
+
+-- DATA_SCIENTIST: core and marts, the dashboard, and its own ML schema.
+GRANT DATABASE ROLE solenne_analytics.ar_core_r TO ROLE solenne_data_scientist;
+GRANT DATABASE ROLE solenne_analytics.ar_marts_r TO ROLE solenne_data_scientist;
+GRANT DATABASE ROLE solenne_apps.ar_dashboards_r TO ROLE solenne_data_scientist;
+GRANT DATABASE ROLE solenne_apps.ar_ml_rw TO ROLE solenne_data_scientist;
