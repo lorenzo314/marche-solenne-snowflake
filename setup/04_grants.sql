@@ -43,8 +43,11 @@ GRANT READ ON FUTURE STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solen
 GRANT USAGE ON ALL FILE FORMATS IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
 GRANT USAGE ON FUTURE FILE FORMATS IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_r;
 
-GRANT WRITE ON ALL STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_rw;
-GRANT WRITE ON FUTURE STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_rw;
+-- Snowflake checks stage privileges per grantee: WRITE is refused unless the
+-- same role also holds READ directly (inheriting it from ar_landing_r is not
+-- enough). Hence READ and WRITE together in one statement.
+GRANT READ, WRITE ON ALL STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_rw;
+GRANT READ, WRITE ON FUTURE STAGES IN SCHEMA solenne_raw.landing TO DATABASE ROLE solenne_raw.ar_landing_rw;
 
 -- --- POS ---------------------------------------------------------------------
 CREATE OR ALTER DATABASE ROLE solenne_raw.ar_pos_r COMMENT = 'Read SOLENNE_RAW.POS';
