@@ -103,15 +103,15 @@ SET c08 = (
 -- --- Access roles (database roles) ---------------------------------------------
 SHOW DATABASE ROLES IN DATABASE solenne_raw;
 SET qid = LAST_QUERY_ID();
-SET c09a = (SELECT COUNT(*) FROM TABLE(RESULT_SCAN($qid)) WHERE "name" LIKE 'AR\\_%');
+SET c09a = (SELECT COUNT(*) FROM TABLE(RESULT_SCAN($qid)) WHERE STARTSWITH("name", 'AR_'));
 
 SHOW DATABASE ROLES IN DATABASE solenne_analytics;
 SET qid = LAST_QUERY_ID();
-SET c09b = (SELECT COUNT(*) FROM TABLE(RESULT_SCAN($qid)) WHERE "name" LIKE 'AR\\_%');
+SET c09b = (SELECT COUNT(*) FROM TABLE(RESULT_SCAN($qid)) WHERE STARTSWITH("name", 'AR_'));
 
 SHOW DATABASE ROLES IN DATABASE solenne_apps;
 SET qid = LAST_QUERY_ID();
-SET c09c = (SELECT COUNT(*) FROM TABLE(RESULT_SCAN($qid)) WHERE "name" LIKE 'AR\\_%');
+SET c09c = (SELECT COUNT(*) FROM TABLE(RESULT_SCAN($qid)) WHERE STARTSWITH("name", 'AR_'));
 
 -- Future grants in RAW.POS: SELECT on tables, SELECT on views, INSERT on tables.
 SHOW FUTURE GRANTS IN SCHEMA solenne_raw.pos;
