@@ -17,6 +17,7 @@ param_regex = <%\s*(?P<param_name>\w+)\s*%>
 demo_password = example-password
 loader_public_key = AAAA
 dbt_public_key = AAAA
+repo_root = /repo
 
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = upper

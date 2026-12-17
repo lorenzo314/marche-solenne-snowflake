@@ -197,7 +197,7 @@ SELECT
     check_name,
     expected,
     actual,
-    IFF(expected = actual, 'PASS', 'FAIL') AS result
+    IFF(expected = actual, 'PASS', 'FAIL') AS outcome
 FROM (
     SELECT column1 AS check_name, column2::VARCHAR AS expected, column3::VARCHAR AS actual
     FROM VALUES
@@ -216,7 +216,7 @@ FROM (
         ('C13 user-to-region mappings', '2', $c13::VARCHAR),
         ('C14 users with their default role', '6', $c14::VARCHAR),
         ('C15 service users with a public key', '2', $c15::VARCHAR),
-        ('C16 LOADER sees', 'SOLENNE_RAW', COALESCE($c16, '')),
+        ('C16 LOADER sees', 'SOLENNE_ADMIN,SOLENNE_RAW', COALESCE($c16, '')),
         ('C17 TRANSFORMER sees', 'SOLENNE_ADMIN,SOLENNE_ANALYTICS,SOLENNE_RAW', COALESCE($c17, '')),
         ('C18 ANALYST sees', 'SOLENNE_ANALYTICS,SOLENNE_APPS', COALESCE($c18, '')),
         ('C19 REGION_MANAGER sees', 'SOLENNE_ANALYTICS,SOLENNE_APPS', COALESCE($c19, '')),

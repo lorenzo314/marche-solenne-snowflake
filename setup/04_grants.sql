@@ -14,6 +14,7 @@
 --
 -- Matrix (functional role -> access roles):
 --   LOADER          RAW: LANDING_RW, POS_RW, MASTER_RW, FEEDBACK_RW
+--                   ADMIN: OPS_RW
 --   TRANSFORMER     RAW: POS_R, MASTER_R, FEEDBACK_R
 --                   ANALYTICS: STAGING_RW, CORE_RW, MARTS_RW
 --   ANALYST         ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R
@@ -177,16 +178,34 @@ GRANT CREATE SNOWFLAKE.ML.ANOMALY_DETECTION ON SCHEMA solenne_apps.ml TO DATABAS
 
 
 -- #############################################################################
--- Functional roles <- access roles
--- (SOLENNE_ADMIN has no access roles: only the platform admin role uses it.
--- Later phases grant the task and alert privileges they need there.)
+-- SOLENNE_ADMIN
+-- GOVERNANCE and MONITORING stay with the platform admin role. OPS holds the
+-- pipeline: workload roles create and own their procedures and tasks there,
+-- so each task runs with the smallest set of privileges.
 -- #############################################################################
 
--- LOADER: append to RAW, read and write the landing stage.
+-- --- OPS: deploy pipeline procedures and tasks ------------------------------
+CREATE OR ALTER DATABASE ROLE solenne_admin.ar_ops_rw
+    COMMENT = 'Create procedures and tasks in SOLENNE_ADMIN.OPS, read the code stage';
+GRANT USAGE ON DATABASE solenne_admin TO DATABASE ROLE solenne_admin.ar_ops_rw;
+GRANT USAGE ON SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
+GRANT CREATE PROCEDURE, CREATE TASK ON SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
+-- Procedure code (Python files) is uploaded to a stage in OPS (08_ingestion.sql).
+GRANT READ ON ALL STAGES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
+GRANT READ ON FUTURE STAGES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
+
+
+-- #############################################################################
+-- Functional roles <- access roles
+-- #############################################################################
+
+-- LOADER: append to RAW, read and write the landing stage, run the ingestion
+-- procedures and tasks it owns in OPS.
 GRANT DATABASE ROLE solenne_raw.ar_landing_rw TO ROLE solenne_loader;
 GRANT DATABASE ROLE solenne_raw.ar_pos_rw TO ROLE solenne_loader;
 GRANT DATABASE ROLE solenne_raw.ar_master_rw TO ROLE solenne_loader;
 GRANT DATABASE ROLE solenne_raw.ar_feedback_rw TO ROLE solenne_loader;
+GRANT DATABASE ROLE solenne_admin.ar_ops_rw TO ROLE solenne_loader;
 
 -- TRANSFORMER: read RAW tables, build every ANALYTICS layer.
 GRANT DATABASE ROLE solenne_raw.ar_pos_r TO ROLE solenne_transformer;

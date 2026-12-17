@@ -1,0 +1,12 @@
+# Tool configuration only: the repository is not a Python package.
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"  # runtime of the Snowflake Python procedures
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["generator/tests"]
+pythonpath = ["generator"]

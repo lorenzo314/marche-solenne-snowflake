@@ -73,5 +73,9 @@ GRANT APPLY MASKING POLICY ON ACCOUNT TO ROLE solenne_platform_admin;
 GRANT APPLY ROW ACCESS POLICY ON ACCOUNT TO ROLE solenne_platform_admin;
 GRANT APPLY TAG ON ACCOUNT TO ROLE solenne_platform_admin;
 
--- Later phases add EXECUTE TASK / EXECUTE ALERT (phase 2 and 5) and
--- READ SESSION (phase 4) when the objects that need them exist.
+-- Tasks run with the privileges of their owner role. The loader owns the
+-- daily ingestion tasks (10_tasks.sql) and needs to run them.
+GRANT EXECUTE TASK ON ACCOUNT TO ROLE solenne_loader;
+
+-- Later phases add EXECUTE TASK for the transformer (phase 3), EXECUTE ALERT
+-- (phase 5) and READ SESSION (phase 4) when the objects that need them exist.

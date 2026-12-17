@@ -23,13 +23,13 @@ graph BT
 | Functional role | Used by | Can do |
 |---|---|---|
 | `SOLENNE_PLATFORM_ADMIN` | Data platform team, installer | Owns databases, schemas, warehouses, policies. Inherits every other functional role. |
-| `SOLENNE_LOADER` | `SVC_LOADER`, load task | Writes files to the landing stage, appends to `SOLENNE_RAW` tables. Cannot update or delete. |
+| `SOLENNE_LOADER` | `SVC_LOADER`, ingestion tasks | Writes files to the landing stage, appends to `SOLENNE_RAW` tables (cannot update or delete). Owns the ingestion procedures and tasks in `SOLENNE_ADMIN.OPS`. |
 | `SOLENNE_TRANSFORMER` | `SVC_DBT`, dbt task | Reads `SOLENNE_RAW`, builds and owns every model in `SOLENNE_ANALYTICS`, tags PII columns, attaches the region policy. |
 | `SOLENNE_ANALYST` | `DEMO_ANALYST` | Reads `CORE` and `MARTS`, all regions. Customer birth dates and home locations are generalised. |
 | `SOLENNE_REGION_MANAGER` | `DEMO_MANAGER_LYON`, `DEMO_MANAGER_PACA` | Sales dashboard and `MARTS`, only for the regions mapped to the user. |
 | `SOLENNE_DATA_SCIENTIST` | `DEMO_DATA_SCIENTIST` | Reads `CORE` and `MARTS` with clear personal data, trains models in `SOLENNE_APPS.ML`. |
 
-Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the models dbt builds, which `SOLENNE_TRANSFORMER` owns.
+Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the models dbt builds, which `SOLENNE_TRANSFORMER` owns, and the ingestion procedures and tasks, which `SOLENNE_LOADER` owns. A task runs with its owner's privileges, so each automated job gets only what it needs. Account privilege: `EXECUTE TASK` for the loader.
 
 ## Access roles
 
@@ -40,12 +40,13 @@ Roles are created and owned by `USERADMIN`. Objects are created and owned by `SO
 | `SOLENNE_ANALYTICS` | `AR_STAGING_R` / `_RW`, `AR_CORE_R` / `_RW`, `AR_MARTS_R` / `_RW` | SELECT / + CREATE TABLE, CREATE VIEW |
 | `SOLENNE_APPS` | `AR_DASHBOARDS_R` | USAGE on Streamlit apps |
 | | `AR_ML_R` / `_RW` | SELECT / + CREATE TABLE, VIEW, ML forecast and anomaly detection models |
+| `SOLENNE_ADMIN` | `AR_OPS_RW` | CREATE PROCEDURE, CREATE TASK in `OPS`, READ on the code stage |
 
 Each `_RW` role includes its `_R` role. Every privilege is granted on existing objects (`ALL`) and on objects created later (`FUTURE`).
 
 | Functional role | RAW | ANALYTICS | APPS |
 |---|---|---|---|
-| LOADER | LANDING_RW, POS_RW, MASTER_RW, FEEDBACK_RW | | |
+| LOADER | LANDING_RW, POS_RW, MASTER_RW, FEEDBACK_RW | | (ADMIN: OPS_RW) |
 | TRANSFORMER | POS_R, MASTER_R, FEEDBACK_R | STAGING_RW, CORE_RW, MARTS_RW | |
 | ANALYST | | CORE_R, MARTS_R | DASHBOARDS_R |
 | REGION_MANAGER | | MARTS_R | DASHBOARDS_R |

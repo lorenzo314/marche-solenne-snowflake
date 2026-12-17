@@ -33,6 +33,9 @@ SETUP_FILES=(
   05_raw_tables.sql
   06_governance.sql
   07_users.sql
+  08_ingestion.sql
+  09_seed_history.sql
+  10_tasks.sql
 )
 
 usage() {
@@ -110,15 +113,27 @@ fi
 # --- Run the setup files ------------------------------------------------------------
 for file in "${SETUP_FILES[@]}"; do
   echo "==> ${file}"
-  if [[ "${file}" == "07_users.sql" ]]; then
-    snow sql --connection "${connection}" --filename "${SETUP_DIR}/${file}" \
-      --variable "demo_password=${demo_password}" \
-      --variable "loader_public_key=${loader_public_key}" \
-      --variable "dbt_public_key=${dbt_public_key}" \
-      > /dev/null
-  else
-    snow sql --connection "${connection}" --filename "${SETUP_DIR}/${file}" > /dev/null
-  fi
+  variables=()
+  output=/dev/null
+  case "${file}" in
+    07_users.sql)
+      variables=(
+        --variable "demo_password=${demo_password}"
+        --variable "loader_public_key=${loader_public_key}"
+        --variable "dbt_public_key=${dbt_public_key}"
+      )
+      ;;
+    08_ingestion.sql)
+      variables=(--variable "repo_root=${REPO_ROOT}")
+      ;;
+    09_seed_history.sql)
+      echo "    First run: generates and loads the history since January 2024 (a few minutes)."
+      output=/dev/stdout  # show the row counts
+      ;;
+  esac
+  # ${variables[@]+...}: an empty array is fine even with `set -u` on old bash.
+  snow sql --connection "${connection}" --filename "${SETUP_DIR}/${file}" \
+    ${variables[@]+"${variables[@]}"} > "${output}"
 done
 
 cat <<EOF
@@ -128,6 +143,7 @@ Installation complete.
 Next steps:
   1. Check the result (the last table must show PASS on every line):
        snow sql -c ${connection} -f tests/sql/phase1_checks.sql
+       snow sql -c ${connection} -f tests/sql/phase2_checks.sql
   2. Sign in to Snowsight as DEMO_ANALYST, DEMO_MANAGER_LYON, DEMO_MANAGER_PACA
      or DEMO_DATA_SCIENTIST with the demo password.
   3. To remove everything: scripts/teardown.sh -c ${connection}

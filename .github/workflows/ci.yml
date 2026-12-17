@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"  # same as the Snowflake procedures
+
+      - name: Install tools
+        run: pip install sqlfluff==4.6.0 ruff pytest
+
+      - name: Lint SQL (sqlfluff, Snowflake dialect)
+        run: sqlfluff lint setup tests
+
+      - name: Lint Python (ruff)
+        run: |
+          ruff check generator
+          ruff format --check generator
+
+      - name: Lint shell scripts (shellcheck)
+        run: shellcheck scripts/*.sh
+
+      - name: Test the generator (pytest)
+        run: pytest

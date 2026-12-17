@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Phase 2, daily ingestion:
+  - `generator/solenne_generator.py`: deterministic simulator of the source systems (tills, CRM, catalogue, reviews), standard library only, with pytest unit tests. Keeps the course data story (December peak, Lyon Confluence opening, Toulon closure, churn, negative reviews in Toulon and Amiens…). Source values stay in French.
+  - `08_ingestion.sql`: code stage and two procedures owned by `SOLENNE_LOADER`, `GENERATE_SOURCE_FILES` (catch-up of every missing day, monthly files for complete past months, daily files otherwise) and `LOAD_RAW_FILES` (COPY INTO with load metadata).
+  - `09_seed_history.sql`: history from 1 January 2024 to yesterday.
+  - `10_tasks.sql`: task graph `DAILY_GENERATE_FILES` (06:00 Europe/Paris) → `DAILY_LOAD_RAW`.
+  - `tests/sql/phase2_checks.sql`: 22 checks (idempotency, completeness, consistency, business patterns, tasks).
+  - Access role `SOLENNE_ADMIN.AR_OPS_RW`; `EXECUTE TASK` for the loader.
+  - CI workflow (sqlfluff, ruff, shellcheck, pytest) and `pyproject.toml`.
+
+### Changed
+- `phase1_checks.sql` C16: the loader now also sees `SOLENNE_ADMIN`. The result column is named `outcome`.
+
+## [0.1.0-phase1] - 2026-12-15
+
 ### Fixed
 - `04_grants.sql`: grant READ together with WRITE on landing stages to `AR_LANDING_RW` (Snowflake error 003511, privilege order violation).
 - `phase1_checks.sql` C09: count access roles with `STARTSWITH` (Snowflake `LIKE` has no default escape character, so `'AR\\_%'` matched nothing).
