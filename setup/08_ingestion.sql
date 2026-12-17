@@ -47,8 +47,9 @@ CREATE OR REPLACE PROCEDURE solenne_admin.ops.generate_source_files(end_date DAT
     PACKAGES = ('snowflake-snowpark-python')
     IMPORTS = ('@solenne_admin.ops.code/generator/solenne_generator.py')
     HANDLER = 'solenne_generator.run'
-    EXECUTE AS OWNER
-    COMMENT = 'Simulated source systems: writes the missing days of source files to the landing stage';
+    -- EXECUTE AS must be the last option, after COMMENT.
+    COMMENT = 'Simulated source systems: writes the missing days of source files to the landing stage'
+    EXECUTE AS OWNER;
 
 -- One COPY per source folder. Files are matched to table columns by header
 -- name, and three load-metadata columns are filled by COPY itself.
@@ -56,8 +57,9 @@ CREATE OR REPLACE PROCEDURE solenne_admin.ops.generate_source_files(end_date DAT
 CREATE OR REPLACE PROCEDURE solenne_admin.ops.load_raw_files()
     RETURNS VARIANT
     LANGUAGE SQL
-    EXECUTE AS OWNER
     COMMENT = 'COPY INTO the RAW tables every new file of the landing stage'
+    -- EXECUTE AS must be the last option, after COMMENT.
+    EXECUTE AS OWNER
 AS
 $$
 DECLARE

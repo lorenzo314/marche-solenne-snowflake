@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows [Kee
   - Access role `SOLENNE_ADMIN.AR_OPS_RW`; `EXECUTE TASK` for the loader.
   - CI workflow (sqlfluff, ruff, shellcheck, pytest) and `pyproject.toml`.
 
+### Fixed
+- `08_ingestion.sql`: `EXECUTE AS OWNER` after `COMMENT` in both procedures (syntax error 001003).
+
 ### Changed
 - `phase1_checks.sql` C16: the loader now also sees `SOLENNE_ADMIN`. The result column is named `outcome`.
 
