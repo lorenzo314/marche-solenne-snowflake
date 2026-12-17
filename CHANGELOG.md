@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - `08_ingestion.sql`: `EXECUTE AS OWNER` after `COMMENT` in both procedures (syntax error 001003).
+- `phase2_checks.sql` P19, P21: return 'true'/'false' text, as a BOOLEAN session variable is refused in a VALUES clause (error 002014).
 
 ### Changed
 - `phase1_checks.sql` C16: the loader now also sees `SOLENNE_ADMIN`. The result column is named `outcome`.

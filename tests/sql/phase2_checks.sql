@@ -9,6 +9,10 @@
 -- they add it (exactly what the daily task would do); the second run must
 -- add nothing. Then only SELECT.
 --
+-- Session variables used in the final VALUES clause hold numbers, dates or
+-- text: Snowflake refuses a BOOLEAN variable there, so yes/no checks return
+-- 'true' or 'false'.
+--
 -- Output: the LAST result is a table with one line per check and a
 -- PASS/FAIL column.
 -- =============================================================================
@@ -158,7 +162,7 @@ SET p19 = (
         GROUP BY subcategory
     )
 
-    SELECT MEDIAN(ratio) BETWEEN 0.55 AND 0.80 FROM ratios
+    SELECT IFF(MEDIAN(ratio) BETWEEN 0.55 AND 0.80, 'true', 'false') FROM ratios
 );
 -- About 2 % of customers have no home coordinates.
 SET p20 = (
@@ -167,7 +171,10 @@ SET p20 = (
 );
 -- Toulon (19) and Amiens (31) get worse reviews than the other stores.
 SET p21 = (
-    SELECT AVG(IFF(store_id IN (19, 31), rating, NULL)) < AVG(IFF(store_id NOT IN (19, 31), rating, NULL)) - 0.4
+    SELECT IFF(
+        AVG(IFF(store_id IN (19, 31), rating, NULL)) < AVG(IFF(store_id NOT IN (19, 31), rating, NULL)) - 0.4,
+        'true', 'false'
+    )
     FROM solenne_raw.feedback.reviews
 );
 
@@ -211,9 +218,9 @@ FROM (
         ('P16 Toulon tickets during closure', '0', $p16::VARCHAR),
         ('P17 first Lyon Confluence ticket', '2025-03-01', $p17::VARCHAR),
         ('P18 best month for toys', '12', $p18::VARCHAR),
-        ('P19 private label 20-45 % cheaper (median by sub-category)', 'true', $p19::VARCHAR),
+        ('P19 private label 20-45 % cheaper (median by sub-category)', 'true', $p19),
         ('P20 % customers without coordinates', '2', $p20::VARCHAR),
-        ('P21 Toulon and Amiens rated lower', 'true', $p21::VARCHAR),
+        ('P21 Toulon and Amiens rated lower', 'true', $p21),
         (
             'P22 tasks',
             'DAILY_GENERATE_FILES:started,DAILY_LOAD_RAW:started',
