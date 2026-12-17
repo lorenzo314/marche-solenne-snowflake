@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - `10_tasks.sql`: task graph `DAILY_GENERATE_FILES` (06:00 Europe/Paris) → `DAILY_LOAD_RAW`.
   - `tests/sql/phase2_checks.sql`: 22 checks (idempotency, completeness, consistency, business patterns, tasks).
   - Access role `SOLENNE_ADMIN.AR_OPS_RW`; `EXECUTE TASK` for the loader.
-  - CI workflow (sqlfluff, ruff, shellcheck, pytest) and `pyproject.toml`.
+  - CI workflow (sqlfluff, ruff, shellcheck, pytest), also runnable by hand, and `pyproject.toml`.
 
 ### Fixed
 - `08_ingestion.sql`: `EXECUTE AS OWNER` after `COMMENT` in both procedures (syntax error 001003).
