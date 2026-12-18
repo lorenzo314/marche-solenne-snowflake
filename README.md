@@ -30,7 +30,7 @@ operations
 
 ## Quick start
 
-**You need:** a Snowflake account where you have `ACCOUNTADMIN` (a [free trial](https://signup.snowflake.com/) works: Enterprise edition, any cloud and region), the [Snowflake CLI](https://docs.snowflake.com/en/developer-guide/snowflake-cli/installation/installation) (`snow`), `openssl` and `bash`.
+**You need:** a Snowflake account where you have `ACCOUNTADMIN` (a [free trial](https://signup.snowflake.com/) works: Enterprise edition, any cloud and region), the [Snowflake CLI](https://docs.snowflake.com/en/developer-guide/snowflake-cli/installation/installation) (`snow`, version 3.13 or later), `openssl` and `bash`.
 
 ```bash
 git clone <this repository> && cd <repository folder>

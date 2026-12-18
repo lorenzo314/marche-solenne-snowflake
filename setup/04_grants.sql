@@ -17,6 +17,7 @@
 --                   ADMIN: OPS_RW
 --   TRANSFORMER     RAW: POS_R, MASTER_R, FEEDBACK_R
 --                   ANALYTICS: STAGING_RW, CORE_RW, MARTS_RW
+--                   ADMIN: OPS_RW
 --   ANALYST         ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R
 --   REGION_MANAGER  ANALYTICS: MARTS_R           APPS: DASHBOARDS_R
 --   DATA_SCIENTIST  ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R, ML_RW
@@ -184,12 +185,22 @@ GRANT CREATE SNOWFLAKE.ML.ANOMALY_DETECTION ON SCHEMA solenne_apps.ml TO DATABAS
 -- so each task runs with the smallest set of privileges.
 -- #############################################################################
 
--- --- OPS: deploy pipeline procedures and tasks ------------------------------
+-- --- OPS: pipeline procedures, tasks, run logs and the dbt project ----------
+-- _R reads the run logs (the transformer streams the loader's load log).
+-- _RW deploys pipeline objects; each workload role owns what it creates.
+CREATE OR ALTER DATABASE ROLE solenne_admin.ar_ops_r
+    COMMENT = 'Read the pipeline run logs in SOLENNE_ADMIN.OPS';
 CREATE OR ALTER DATABASE ROLE solenne_admin.ar_ops_rw
-    COMMENT = 'Create procedures and tasks in SOLENNE_ADMIN.OPS, read the code stage';
-GRANT USAGE ON DATABASE solenne_admin TO DATABASE ROLE solenne_admin.ar_ops_rw;
-GRANT USAGE ON SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
-GRANT CREATE PROCEDURE, CREATE TASK ON SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
+    COMMENT = 'Create procedures, tasks, run logs, streams and dbt projects in SOLENNE_ADMIN.OPS';
+GRANT DATABASE ROLE solenne_admin.ar_ops_r TO DATABASE ROLE solenne_admin.ar_ops_rw;
+
+GRANT USAGE ON DATABASE solenne_admin TO DATABASE ROLE solenne_admin.ar_ops_r;
+GRANT USAGE ON SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_r;
+
+GRANT CREATE PROCEDURE, CREATE TASK, CREATE TABLE, CREATE STREAM, CREATE DBT PROJECT
+    ON SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
 -- Procedure code (Python files) is uploaded to a stage in OPS (08_ingestion.sql).
 GRANT READ ON ALL STAGES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
 GRANT READ ON FUTURE STAGES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
@@ -207,7 +218,9 @@ GRANT DATABASE ROLE solenne_raw.ar_master_rw TO ROLE solenne_loader;
 GRANT DATABASE ROLE solenne_raw.ar_feedback_rw TO ROLE solenne_loader;
 GRANT DATABASE ROLE solenne_admin.ar_ops_rw TO ROLE solenne_loader;
 
--- TRANSFORMER: read RAW tables, build every ANALYTICS layer.
+-- TRANSFORMER: read RAW tables, build every ANALYTICS layer, own the dbt
+-- project and its tasks in OPS.
+GRANT DATABASE ROLE solenne_admin.ar_ops_rw TO ROLE solenne_transformer;
 GRANT DATABASE ROLE solenne_raw.ar_pos_r TO ROLE solenne_transformer;
 GRANT DATABASE ROLE solenne_raw.ar_master_r TO ROLE solenne_transformer;
 GRANT DATABASE ROLE solenne_raw.ar_feedback_r TO ROLE solenne_transformer;

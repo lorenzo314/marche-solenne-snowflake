@@ -1,0 +1,46 @@
+# dbt project of the Marché Solenne platform.
+# Runs inside Snowflake as a DBT PROJECT object (SOLENNE_ADMIN.OPS.SOLENNE_DBT),
+# deployed by scripts/install.sh with `snow dbt deploy`. No packages.
+#
+#   SOLENNE_RAW ──► STAGING (views) ──► CORE (facts, dimensions) ──► MARTS
+#
+# Schemas are fixed: macros/generate_schema_name.sql uses +schema as written.
+name: solenne
+version: "0.3.0"
+config-version: 2
+require-dbt-version: [">=1.11.0", "<1.12.0"]
+
+profile: solenne
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false   # the Snowflake runtime has no internet access
+
+models:
+  solenne:
+    # Every query dbt runs carries this tag: cost views can filter on it.
+    +query_tag: solenne_dbt
+    staging:
+      +schema: staging
+      +materialized: view
+    core:
+      +schema: core
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  solenne:
+    +schema: staging
+    +query_tag: solenne_dbt
+    +quote_columns: false
+
+data_tests:
+  solenne:
+    +query_tag: solenne_dbt

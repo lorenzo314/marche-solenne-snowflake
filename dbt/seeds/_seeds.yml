@@ -1,0 +1,40 @@
+version: 2
+
+# Mapping tables from the French source values to the English labels used in
+# reporting. A source value missing here leaves a NULL label in staging, which
+# the not_null tests on the label columns catch.
+seeds:
+  - name: product_category_labels
+    description: "English category and sub-category for each French pair of the catalogue."
+    config:
+      column_types:
+        category_source: varchar(60)
+        subcategory_source: varchar(60)
+        category: varchar(60)
+        subcategory: varchar(60)
+    columns:
+      - name: subcategory_source
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests: [not_null]
+      - name: subcategory
+        data_tests: [unique, not_null]
+
+  - name: value_labels
+    description: "English label for each French code sent by the source systems, by domain."
+    config:
+      column_types:
+        domain: varchar(30)
+        source_value: varchar(60)
+        label: varchar(60)
+    columns:
+      - name: domain
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['sales_channel', 'signup_channel', 'salutation', 'store_format']
+      - name: source_value
+        data_tests: [not_null]
+      - name: label
+        data_tests: [not_null]

@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Phase 3, dbt (in progress):
+  - `dbt/`: dbt project for dbt Projects on Snowflake (dbt Core 1.11, no packages), deployed as `SOLENNE_ADMIN.OPS.SOLENNE_DBT` and owned by `SOLENNE_TRANSFORMER`. Sources with freshness rules, two seeds that translate the French source values into English labels, six staging views (latest version of each master-data key) and 49 tests.
+  - `scripts/install.sh` deploys the project (`snow dbt deploy`, dbt Core pinned to 1.11.11) and runs a first `dbt build`.
+  - `SOLENNE_ADMIN.OPS.RAW_LOAD_LOG` (owned by the loader, change tracking on): one row per successful RAW load, the hand-off to dbt.
+  - Access role `SOLENNE_ADMIN.AR_OPS_R` (read the run logs). `AR_OPS_RW` can also create tables, streams and dbt projects in `OPS`; the transformer gets it, and `EXECUTE TASK`.
+  - `phase2_checks.sql` P23, P24: the load log records every run and has change tracking.
+
+### Changed
+- `LOAD_RAW_FILES` writes one row to `RAW_LOAD_LOG` after its last COPY, also when no new file arrived.
+
+## [0.2.0-phase2] - 2026-12-17
+
+### Added
 - Phase 2, daily ingestion:
   - `generator/solenne_generator.py`: deterministic simulator of the source systems (tills, CRM, catalogue, reviews), standard library only, with pytest unit tests. Keeps the course data story (December peak, Lyon Confluence opening, Toulon closure, churn, negative reviews in Toulon and Amiens…). Source values stay in French.
   - `08_ingestion.sql`: code stage and two procedures owned by `SOLENNE_LOADER`, `GENERATE_SOURCE_FILES` (catch-up of every missing day, monthly files for complete past months, daily files otherwise) and `LOAD_RAW_FILES` (COPY INTO with load metadata).

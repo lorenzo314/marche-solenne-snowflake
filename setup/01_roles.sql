@@ -74,8 +74,10 @@ GRANT APPLY ROW ACCESS POLICY ON ACCOUNT TO ROLE solenne_platform_admin;
 GRANT APPLY TAG ON ACCOUNT TO ROLE solenne_platform_admin;
 
 -- Tasks run with the privileges of their owner role. The loader owns the
--- daily ingestion tasks (10_tasks.sql) and needs to run them.
+-- daily ingestion tasks (10_tasks.sql), the transformer owns the tasks that
+-- run dbt; each needs to run its own.
 GRANT EXECUTE TASK ON ACCOUNT TO ROLE solenne_loader;
+GRANT EXECUTE TASK ON ACCOUNT TO ROLE solenne_transformer;
 
--- Later phases add EXECUTE TASK for the transformer (phase 3), EXECUTE ALERT
--- (phase 5) and READ SESSION (phase 4) when the objects that need them exist.
+-- Later phases add EXECUTE ALERT (phase 5) and READ SESSION (phase 4) when
+-- the objects that need them exist.

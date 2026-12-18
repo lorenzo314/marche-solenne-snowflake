@@ -1,0 +1,47 @@
+version: 2
+
+# RAW tables, loaded every morning at 06:00 (Paris) by the loader's task graph.
+# dbt only reads them. Freshness uses the load time written by COPY:
+#   dbt source freshness  (run by the dbt task before the build)
+sources:
+  - name: pos
+    description: "Point of sale: till tickets and their lines, one file per day."
+    database: SOLENNE_RAW
+    schema: POS
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: tickets
+        description: "Ticket headers, as received. Append-only."
+      - name: ticket_lines
+        description: "Ticket lines, one product per line, as received. Append-only."
+
+  - name: master
+    description: "Master data. Stores and products: full snapshot in every file. Customers: new and changed accounts."
+    database: SOLENNE_RAW
+    schema: MASTER
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: stores
+      - name: products
+      - name: customers
+        description: "Loyalty accounts. Birth date and home coordinates are personal data."
+
+  - name: feedback
+    description: "Customer reviews, free text in French."
+    database: SOLENNE_RAW
+    schema: FEEDBACK
+    tables:
+      - name: reviews
+        # About three reviews a day: a day without any is normal, three are not.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 74, period: hour}

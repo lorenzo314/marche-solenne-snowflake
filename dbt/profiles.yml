@@ -1,0 +1,19 @@
+# Connection profile for dbt Projects on Snowflake. No secrets: the project runs
+# inside Snowflake, as the calling user or the owner of the task that runs it.
+# dbt requires `account` and `user`; Snowflake ignores their values.
+#
+# The role is the one dbt builds with. It must be held by whoever executes the
+# project (the installer through SOLENNE_PLATFORM_ADMIN, the dbt task as
+# owner, SVC_DBT).
+solenne:
+  target: prod
+  outputs:
+    prod:
+      type: snowflake
+      account: not_used
+      user: not_used
+      role: SOLENNE_TRANSFORMER
+      warehouse: SOLENNE_TRANSFORM_WH
+      database: SOLENNE_ANALYTICS
+      schema: STAGING     # default only: every folder sets its own schema
+      threads: 4

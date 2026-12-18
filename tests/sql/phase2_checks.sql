@@ -7,7 +7,8 @@
 --   snow sql -c <connection> -f tests/sql/phase2_checks.sql
 -- Changes: runs the generate + load procedures twice. If a day is missing
 -- they add it (exactly what the daily task would do); the second run must
--- add nothing. Then only SELECT.
+-- add nothing. Each load adds a row to OPS.RAW_LOAD_LOG, which starts a dbt
+-- build once the phase 3 tasks exist. Then only SELECT.
 --
 -- Session variables used in the final VALUES clause hold numbers, dates or
 -- text: Snowflake refuses a BOOLEAN variable there, so yes/no checks return
@@ -186,6 +187,19 @@ SET p22 = (
     FROM TABLE(RESULT_SCAN($qid))
 );
 
+-- --- Load log (hand-off to dbt) -------------------------------------------------------
+-- The second load above added nothing, but still logged its run.
+SET p23 = (
+    SELECT total_rows
+    FROM solenne_admin.ops.raw_load_log
+    ORDER BY run_finished_at DESC
+    LIMIT 1
+);
+
+SHOW TABLES LIKE 'RAW_LOAD_LOG' IN SCHEMA solenne_admin.ops;
+SET qid = LAST_QUERY_ID();
+SET p24 = (SELECT "change_tracking" FROM TABLE(RESULT_SCAN($qid)));
+
 -- --- Result ----------------------------------------------------------------------------
 USE SECONDARY ROLES ALL;
 
@@ -225,6 +239,8 @@ FROM (
             'P22 tasks',
             'DAILY_GENERATE_FILES:started,DAILY_LOAD_RAW:started',
             $p22
-        )
+        ),
+        ('P23 load log: rows added by the last run', '0', $p23::VARCHAR),
+        ('P24 load log: change tracking', 'ON', $p24)
 )
 ORDER BY check_name;

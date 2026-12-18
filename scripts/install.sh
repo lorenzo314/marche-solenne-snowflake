@@ -2,13 +2,14 @@
 # =============================================================================
 # scripts/install.sh
 # Installs the Marché Solenne platform on a Snowflake account by running the
-# numbered files in setup/ with the Snowflake CLI, in order.
+# numbered files in setup/ with the Snowflake CLI, in order, then deploys the
+# dbt project in dbt/ and builds it once.
 #
 # Usage:
 #   scripts/install.sh -c <connection>
 #
 #   <connection>  a Snowflake CLI connection (see `snow connection list`) whose
-#                 user has the ACCOUNTADMIN role.
+#                 user has the ACCOUNTADMIN role. Snowflake CLI 3.13 or later.
 #
 # Environment:
 #   SOLENNE_DEMO_PASSWORD  password for the four demo users. If unset, you are
@@ -22,6 +23,12 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SETUP_DIR="${REPO_ROOT}/setup"
 KEYS_DIR="${REPO_ROOT}/.keys"
+DBT_DIR="${REPO_ROOT}/dbt"
+
+# dbt project object and its pinned dbt Core version (must be listed by
+# SELECT SYSTEM$SUPPORTED_DBT_VERSIONS(); keep in line with dbt_project.yml).
+DBT_PROJECT="solenne_dbt"
+DBT_VERSION="1.11.11"
 
 # Files run by this script, in order. 99_teardown.sql is never run from here.
 SETUP_FILES=(
@@ -39,7 +46,7 @@ SETUP_FILES=(
 )
 
 usage() {
-  sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -59,6 +66,12 @@ for tool in snow openssl; do
     exit 1
   }
 done
+snow dbt --help >/dev/null 2>&1 || {
+  echo "This Snowflake CLI has no 'snow dbt' commands: version 3.13 or later is required." >&2
+  exit 1
+}
+# Snowflake CLI 3.15 needs this flag for --dbt-version; later versions ignore it.
+export SNOWFLAKE_CLI_FEATURES_ENABLE_DBT_VERSION=true
 
 # --- Service user key pairs -----------------------------------------------------
 # One RSA key pair per service user, created once and kept in .keys/
@@ -135,6 +148,28 @@ for file in "${SETUP_FILES[@]}"; do
   snow sql --connection "${connection}" --filename "${SETUP_DIR}/${file}" \
     ${variables[@]+"${variables[@]}"} > "${output}"
 done
+
+# --- dbt ----------------------------------------------------------------------------
+# The project object is created by SOLENNE_TRANSFORMER, which then owns it and
+# the models it builds. Deploying again replaces its live version.
+dbt_options=(
+  --connection "${connection}"
+  --role solenne_transformer
+  --warehouse solenne_transform_wh
+  --database solenne_admin
+  --schema ops
+)
+
+echo "==> dbt deploy ${DBT_PROJECT} (dbt Core ${DBT_VERSION})"
+snow dbt deploy "${dbt_options[@]}" \
+  --source "${DBT_DIR}" \
+  --profiles-dir "${DBT_DIR}" \
+  --default-target prod \
+  --dbt-version "${DBT_VERSION}" \
+  "${DBT_PROJECT}"
+
+echo "==> dbt build (first run: builds every model and runs every test)"
+snow dbt execute "${dbt_options[@]}" "${DBT_PROJECT}" build
 
 cat <<EOF
 

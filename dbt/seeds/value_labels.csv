@@ -1,0 +1,11 @@
+domain,source_value,label
+sales_channel,Caisse,In store
+sales_channel,Drive,Click and collect
+signup_channel,Magasin,In store
+signup_channel,Application,Mobile app
+signup_channel,Site web,Website
+salutation,Mme,Ms
+salutation,M.,Mr
+store_format,Hyper,Hypermarket
+store_format,Super,Supermarket
+store_format,Proxi,Convenience store
