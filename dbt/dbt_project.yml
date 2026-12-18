@@ -5,6 +5,8 @@
 #   SOLENNE_RAW ──► STAGING (views) ──► CORE (facts, dimensions) ──► MARTS
 #
 # Schemas are fixed: macros/generate_schema_name.sql uses +schema as written.
+# Tables are transient (the dbt-snowflake default): everything here can be
+# rebuilt from RAW, so Fail-safe storage would only cost money.
 name: solenne
 version: "0.3.0"
 config-version: 2
@@ -31,9 +33,14 @@ models:
     core:
       +schema: core
       +materialized: table
+      # Incremental facts: a new column is added, never silently ignored.
+      +on_schema_change: append_new_columns
     marts:
       +schema: marts
       +materialized: table
+      # Every mart has a REGION column. The policy is part of the CREATE TABLE
+      # statement, so a rebuilt mart is never readable without it, even briefly.
+      +row_access_policy: solenne_admin.governance.region_rap on (region)
 
 seeds:
   solenne:

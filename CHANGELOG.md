@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows [Kee
   - `SOLENNE_ADMIN.OPS.RAW_LOAD_LOG` (owned by the loader, change tracking on): one row per successful RAW load, the hand-off to dbt.
   - Access role `SOLENNE_ADMIN.AR_OPS_R` (read the run logs). `AR_OPS_RW` can also create tables, streams and dbt projects in `OPS`; the transformer gets it, and `EXECUTE TASK`.
   - `phase2_checks.sql` P23, P24: the load log records every run and has change tracking.
+  - dbt CORE: `dim_date`, `dim_stores`, `dim_products`, `dim_customers` (incremental, PII tags set by a post-hook) and the incremental facts `fct_tickets`, `fct_ticket_lines`, `fct_reviews`.
+  - dbt MARTS: `daily_store_sales` (zero rows for days without sales), `monthly_category_sales`, `monthly_store_reviews`, `customer_rfm` (recency, frequency, monetary scores). Every mart is created with the region row access policy in its `CREATE TABLE` statement.
+  - Custom generic test `unique_combination` and a reconciliation test (daily mart = ticket fact).
+  - `tests/sql/phase3_checks.sql`: 12 checks (project object, row counts against RAW, PII tags, policy references, what ANALYST, REGION_MANAGER and DATA_SCIENTIST see).
 
 ### Changed
 - `LOAD_RAW_FILES` writes one row to `RAW_LOAD_LOG` after its last COPY, also when no new file arrived.

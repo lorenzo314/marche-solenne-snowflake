@@ -60,8 +60,8 @@ Every schema is created `WITH MANAGED ACCESS`. dbt owns the tables it builds, bu
 
 | Policy | Protects | Rule |
 |---|---|---|
-| Tag `PII` + `PII_DATE_MASK`, `PII_FLOAT_MASK`, `PII_STRING_MASK` | Customer birth date and home coordinates (tagged by dbt) | Clear for TRANSFORMER and DATA_SCIENTIST; otherwise birth date → 1 January of the birth year, coordinates rounded to 0.1° (≈ 10 km) |
-| `REGION_RAP` | Marts with a `REGION` column | All rows for ANALYST, DATA_SCIENTIST, TRANSFORMER; otherwise only regions mapped to `CURRENT_USER()` in `GOVERNANCE.USER_REGION_MAP` |
+| Tag `PII` + `PII_DATE_MASK`, `PII_FLOAT_MASK`, `PII_STRING_MASK` | Customer birth date and home coordinates in `CORE.DIM_CUSTOMERS` (tagged by a dbt post-hook) | Clear for TRANSFORMER and DATA_SCIENTIST; otherwise birth date → 1 January of the birth year, coordinates rounded to 0.1° (≈ 10 km) |
+| `REGION_RAP` | Every mart (each has a `REGION` column); dbt puts it in the `CREATE TABLE` statement, so a rebuilt mart is never unprotected | All rows for ANALYST, DATA_SCIENTIST, TRANSFORMER; otherwise only regions mapped to `CURRENT_USER()` in `GOVERNANCE.USER_REGION_MAP` |
 
 ## Testing a role
 

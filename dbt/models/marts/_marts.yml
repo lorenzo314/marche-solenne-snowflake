@@ -1,0 +1,62 @@
+version: 2
+
+# MARTS: reporting tables for the dashboard, analysts and regional managers.
+# Every mart has a REGION column (French region name) and is created WITH ROW
+# ACCESS POLICY SOLENNE_ADMIN.GOVERNANCE.REGION_RAP: regional managers only see
+# the rows of their regions. Labels are in English; place names stay French.
+models:
+  - name: daily_store_sales
+    description: "Sales per store and day, with zero rows for days without sales."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [date_day, store_id]
+    columns:
+      - name: region
+        data_tests: [not_null]
+      - name: sales_amount
+        description: "Total incl. VAT, EUR"
+        data_tests: [not_null]
+      - name: average_basket
+        description: "sales_amount / ticket_count; NULL on days without sales"
+
+  - name: monthly_category_sales
+    description: "Sales per month, region, sub-category and brand."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_start, region, subcategory, brand]
+    columns:
+      - name: region
+        data_tests: [not_null]
+      - name: category
+        data_tests: [not_null]
+
+  - name: monthly_store_reviews
+    description: "Review count, average rating and share of negative reviews (rating 1-2) per store and month."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_start, store_id]
+    columns:
+      - name: region
+        data_tests: [not_null]
+
+  - name: customer_rfm
+    description: >
+      One row per loyalty customer with at least one purchase: recency,
+      frequency (tickets in the last 365 days) and monetary value (sales in the
+      last 365 days), scored 1-5 (5 = best). region = region of the main store.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: region
+        data_tests: [not_null]
+      - name: recency_score
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: is_lapsed
+        description: "No purchase in the last 90 days"

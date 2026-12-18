@@ -179,6 +179,7 @@ Next steps:
   1. Check the result (the last table must show PASS on every line):
        snow sql -c ${connection} -f tests/sql/phase1_checks.sql
        snow sql -c ${connection} -f tests/sql/phase2_checks.sql
+       snow sql -c ${connection} -f tests/sql/phase3_checks.sql
   2. Sign in to Snowsight as DEMO_ANALYST, DEMO_MANAGER_LYON, DEMO_MANAGER_PACA
      or DEMO_DATA_SCIENTIST with the demo password.
   3. To remove everything: scripts/teardown.sh -c ${connection}

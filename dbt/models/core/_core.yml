@@ -1,0 +1,91 @@
+version: 2
+
+# CORE: facts and dimensions, read by analysts (personal data masked) and data
+# scientists. Facts are incremental on the RAW load time.
+models:
+  - name: dim_date
+    description: "Calendar, one row per day from 2024-01-01 to the end of next year. ISO weeks."
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: dim_stores
+    description: "Stores, one row per store."
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: region
+        data_tests: [not_null]
+
+  - name: dim_products
+    description: "Products, one row per product, English category labels."
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_customers
+    description: >
+      Loyalty customers, one row per account. birth_date, home_latitude and
+      home_longitude carry the PII tag: generalised (year, 0.1 degree) for
+      every role except SOLENNE_TRANSFORMER and SOLENNE_DATA_SCIENTIST.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: birth_date
+        description: "Personal data (tag PII = birth_date)"
+      - name: home_latitude
+        description: "Personal data (tag PII = home_location). NULL for about 2 % of customers."
+      - name: home_longitude
+        description: "Personal data (tag PII = home_location)"
+
+  - name: fct_tickets
+    description: "Till tickets, one row per ticket. Incremental."
+    columns:
+      - name: ticket_id
+        data_tests: [unique, not_null]
+      - name: ticket_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: store_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_stores')
+                field: store_id
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+
+  - name: fct_ticket_lines
+    description: "Ticket lines, one row per product on a ticket, with the ticket's date, store and customer. Incremental."
+    columns:
+      - name: ticket_line_id
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: discount_amount
+        description: "gross_amount - line_amount, EUR"
+
+  - name: fct_reviews
+    description: "Customer reviews, one row per review. Incremental."
+    columns:
+      - name: review_id
+        data_tests: [unique, not_null]
+      - name: days_after_visit
+        description: "1 to 7: reviews are left in the week after the visit"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+                quote: false
