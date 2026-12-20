@@ -11,6 +11,12 @@
 -- day has files under one name only, so nothing can be loaded twice.
 -- =============================================================================
 
+-- On a re-install, pause the dbt task graph: the load below would otherwise
+-- start a dbt build while scripts/install.sh deploys and builds dbt itself.
+-- 11_dbt_tasks.sql resumes it. (No-op on a first install: no task yet.)
+USE ROLE solenne_transformer;
+ALTER TASK IF EXISTS solenne_admin.ops.dbt_trigger SUSPEND;
+
 USE ROLE solenne_loader;
 USE WAREHOUSE solenne_load_wh;
 USE SECONDARY ROLES NONE;

@@ -4,7 +4,7 @@ A complete, runnable Snowflake data platform for a fictional French grocery chai
 
 > **Marché Solenne is a fictional company; all data is synthetic.**
 
-> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users) and daily ingestion (simulated source files, history since January 2024, daily task). Next: dbt, dashboard, operations. See [CHANGELOG.md](CHANGELOG.md).
+> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users), daily ingestion (simulated source files, history since January 2024, daily task) and dbt transformations (staging, core, marts, governance, run after every load). Next: dashboard, operations. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture
 
@@ -12,8 +12,11 @@ A complete, runnable Snowflake data platform for a fictional French grocery chai
 06:00 Paris, task graph owned by SOLENNE_LOADER
   DAILY_GENERATE_FILES  simulated source systems (Python procedure) write the missing
      │                  days of CSV files ─► internal stage @SOLENNE_RAW.LANDING.INBOUND
-     └─ DAILY_LOAD_RAW  COPY INTO the RAW tables (load history: a file is never loaded twice)
-dbt (task, after the load)
+     └─ DAILY_LOAD_RAW  COPY INTO the RAW tables (load history: a file is never loaded twice),
+                        then one row in OPS.RAW_LOAD_LOG
+                                   │ stream
+after every load, task graph owned by SOLENNE_TRANSFORMER (triggered, no schedule)
+  DBT_TRIGGER ─► DBT_BUILD ─► DBT_SOURCE_FRESHNESS      dbt Projects on Snowflake
   RAW ──► STAGING (views) ──► CORE (incremental facts, dimensions) ──► MARTS (reporting tables)
 consumers
   Streamlit sales dashboard (row access by region) · ML forecast and anomaly detection (optional)
@@ -38,16 +41,18 @@ git clone <this repository> && cd <repository folder>
 # 1. Tell the Snowflake CLI how to reach your account (once).
 snow connection add            # name it e.g. "solenne"; user with ACCOUNTADMIN
 
-# 2. Install (about 5 minutes, most of it loading the history since 2024).
+# 2. Install (about 10 minutes: loading the history since 2024, then the first dbt build).
 #    You are asked for a password for the demo users.
 scripts/install.sh -c solenne
 
 # 3. Check: the last table of each file shows PASS on every line.
 snow sql -c solenne -f tests/sql/phase1_checks.sql
-snow sql -c solenne -f tests/sql/phase2_checks.sql
+snow sql -c solenne -f tests/sql/phase2_checks.sql   # loads twice: starts the dbt graph
+# wait a few minutes for the dbt graph to finish, then:
+snow sql -c solenne -f tests/sql/phase3_checks.sql
 ```
 
-From then on, new data arrives every morning at 06:00 (Paris time).
+From then on, new data arrives every morning at 06:00 (Paris time) and dbt runs right after the load.
 
 Then sign in to Snowsight with one of the demo users:
 
@@ -80,6 +85,18 @@ Patterns hidden in the data, for the analyses to find:
 | Toulon and Amiens get many more negative reviews | Ratings and review sentiment by store |
 | 2 % of customers without home coordinates | Data quality tests |
 
+## The models
+
+dbt runs inside Snowflake ([dbt Projects on Snowflake](https://docs.snowflake.com/en/user-guide/data-engineering/dbt-projects-on-snowflake), dbt Core 1.11, no packages). The project is in [dbt/](dbt/).
+
+| Schema | Models | Notes |
+|---|---|---|
+| `STAGING` | one view per RAW table, two seeds | English column names and labels (seeds translate the French source values), latest version of each store, product and customer |
+| `CORE` | `dim_date`, `dim_stores`, `dim_products`, `dim_customers`, `fct_tickets`, `fct_ticket_lines`, `fct_reviews` | Facts and `dim_customers` are incremental: a daily run merges only the rows loaded since the last one. Customer birth date and home location carry the `PII` tag, so they are masked for analysts |
+| `MARTS` | `daily_store_sales`, `monthly_category_sales`, `monthly_store_reviews`, `customer_rfm` | Every mart is created with the region row access policy in its `CREATE TABLE` statement: regional managers only ever see their regions |
+
+83 dbt tests run with every build (keys, relationships, accepted values, complete label mappings, mart grain, a reconciliation of the daily mart with the ticket fact), plus source freshness after each build.
+
 ## Teardown
 
 ```bash
@@ -96,7 +113,9 @@ This removes every object the repository created: users, databases, warehouses, 
 - **One environment.** Database names are fixed (`SOLENNE_*`). A DEV/PROD split would prefix them.
 - **Runs on a trial account.** Internal stage only (no cloud bucket), so files are loaded by a scheduled task, not Snowpipe auto-ingest. Cortex AI features are optional, because a trial account needs a payment card for them.
 - **Catch-up instead of "yesterday only".** The daily task generates every missing day up to yesterday and COPY loads every new file. If the account is idle for a week, the next run fills the gap; if it runs twice, the second run does nothing.
-- **Least privilege for automation.** The ingestion procedures and tasks are owned by `SOLENNE_LOADER`, which can append to RAW and nothing else.
+- **Least privilege for automation.** The ingestion procedures and tasks are owned by `SOLENNE_LOADER`, which can append to RAW and nothing else. dbt and its tasks are owned by `SOLENNE_TRANSFORMER`, which reads RAW and writes ANALYTICS.
+- **Event-driven dbt, not a second schedule.** A task graph has one owner, so ingestion and dbt cannot share one without a role that can do both. Instead the loader writes a row to a load log after its last COPY; a stream on that log triggers the transformer's dbt graph. dbt never runs on a half-loaded day, and never waits for a fixed time.
+- **Governance applied by dbt, without gaps.** Marts get the region policy inside `CREATE TABLE` (dbt-snowflake `row_access_policy`), so a rebuilt mart is never readable without it. `dim_customers` is incremental, so its PII tags stay on between builds.
 - **Cost guardrails.** XSMALL warehouses with 60-second auto-suspend, statement timeouts, and one monthly resource monitor (20 credits).
 
 ## Repository layout
@@ -104,13 +123,14 @@ This removes every object the repository created: users, databases, warehouses, 
 ```
 setup/           numbered, idempotent SQL, run in order by scripts/install.sh
 generator/       source-file simulator (Snowflake Python procedure) and its unit tests
+dbt/             dbt project: seeds, staging, core, marts, tests
 scripts/         install.sh, teardown.sh
 tests/sql/       checks run after installation
 docs/            roles and access model
-.github/         CI: sqlfluff, ruff, shellcheck, pytest
+.github/         CI: sqlfluff, ruff, shellcheck, pytest, dbt parse
 ```
 
-Run the local checks with `pip install sqlfluff ruff pytest`, then `sqlfluff lint setup tests`, `ruff check generator` and `pytest`.
+Run the local checks with `pip install sqlfluff ruff pytest "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"`, then `sqlfluff lint setup tests`, `ruff check generator`, `pytest` and `dbt parse --project-dir dbt --profiles-dir dbt`.
 
 ## License
 

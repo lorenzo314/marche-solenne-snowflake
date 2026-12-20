@@ -4,9 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0-phase3] - 2026-12-18
+
 ### Added
-- Phase 3, dbt (in progress):
-  - `dbt/`: dbt project for dbt Projects on Snowflake (dbt Core 1.11, no packages), deployed as `SOLENNE_ADMIN.OPS.SOLENNE_DBT` and owned by `SOLENNE_TRANSFORMER`. Sources with freshness rules, two seeds that translate the French source values into English labels, six staging views (latest version of each master-data key) and 49 tests.
+- Phase 3, dbt transformations:
+  - `dbt/`: dbt project for dbt Projects on Snowflake (dbt Core 1.11, no packages), deployed as `SOLENNE_ADMIN.OPS.SOLENNE_DBT` and owned by `SOLENNE_TRANSFORMER`. Sources with freshness rules, two seeds that translate the French source values into English labels, six staging views (latest version of each master-data key). 83 dbt tests in all.
   - `scripts/install.sh` deploys the project (`snow dbt deploy`, dbt Core pinned to 1.11.11) and runs a first `dbt build`.
   - `SOLENNE_ADMIN.OPS.RAW_LOAD_LOG` (owned by the loader, change tracking on): one row per successful RAW load, the hand-off to dbt.
   - Access role `SOLENNE_ADMIN.AR_OPS_R` (read the run logs). `AR_OPS_RW` can also create tables, streams and dbt projects in `OPS`; the transformer gets it, and `EXECUTE TASK`.
@@ -14,10 +16,13 @@ All notable changes to this project are documented here. The format follows [Kee
   - dbt CORE: `dim_date`, `dim_stores`, `dim_products`, `dim_customers` (incremental, PII tags set by a post-hook) and the incremental facts `fct_tickets`, `fct_ticket_lines`, `fct_reviews`.
   - dbt MARTS: `daily_store_sales` (zero rows for days without sales), `monthly_category_sales`, `monthly_store_reviews`, `customer_rfm` (recency, frequency, monetary scores). Every mart is created with the region row access policy in its `CREATE TABLE` statement.
   - Custom generic test `unique_combination` and a reconciliation test (daily mart = ticket fact).
-  - `tests/sql/phase3_checks.sql`: 12 checks (project object, row counts against RAW, PII tags, policy references, what ANALYST, REGION_MANAGER and DATA_SCIENTIST see).
+  - `setup/11_dbt_tasks.sql`: task graph owned by the transformer, `DBT_TRIGGER` (triggered by a stream on `RAW_LOAD_LOG`, logs to `DBT_TRIGGER_LOG`) → `DBT_BUILD` → `DBT_SOURCE_FRESHNESS`. dbt runs after every RAW load.
+  - `tests/sql/phase3_checks.sql`: 17 checks (project object, row counts against RAW, PII tags, policy references, what ANALYST, REGION_MANAGER and DATA_SCIENTIST see, a second incremental run merges nothing, tasks, stream, last graph run).
+  - CI parses the dbt project (`dbt parse`, dbt Core 1.11).
 
 ### Changed
 - `LOAD_RAW_FILES` writes one row to `RAW_LOAD_LOG` after its last COPY, also when no new file arrived.
+- `09_seed_history.sql` pauses the dbt task graph during a re-install; `11_dbt_tasks.sql` resumes it.
 
 ## [0.2.0-phase2] - 2026-12-17
 

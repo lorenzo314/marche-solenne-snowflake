@@ -32,3 +32,11 @@ jobs:
 
       - name: Test the generator (pytest)
         run: pytest
+
+      # Parsing needs no Snowflake connection: it checks the YAML, the Jinja
+      # and the references between models (same dbt Core minor version as
+      # the dbt project object in Snowflake).
+      - name: Parse the dbt project (dbt Core 1.11)
+        run: |
+          pip install "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"
+          dbt parse --project-dir dbt --profiles-dir dbt

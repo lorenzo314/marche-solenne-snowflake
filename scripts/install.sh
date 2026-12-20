@@ -30,7 +30,8 @@ DBT_DIR="${REPO_ROOT}/dbt"
 DBT_PROJECT="solenne_dbt"
 DBT_VERSION="1.11.11"
 
-# Files run by this script, in order. 99_teardown.sql is never run from here.
+# Files run by this script, in order, before the dbt deployment.
+# 11_dbt_tasks.sql runs after it; 99_teardown.sql is never run from here.
 SETUP_FILES=(
   00_preflight.sql
   01_roles.sql
@@ -170,6 +171,11 @@ snow dbt deploy "${dbt_options[@]}" \
 
 echo "==> dbt build (first run: builds every model and runs every test)"
 snow dbt execute "${dbt_options[@]}" "${DBT_PROJECT}" build
+
+# Then dbt runs by itself after every RAW load (task graph owned by the
+# transformer, triggered by the loader's load log).
+echo "==> 11_dbt_tasks.sql"
+snow sql --connection "${connection}" --filename "${SETUP_DIR}/11_dbt_tasks.sql" > /dev/null
 
 cat <<EOF
 

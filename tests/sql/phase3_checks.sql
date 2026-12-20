@@ -1,14 +1,19 @@
 -- =============================================================================
 -- tests/sql/phase3_checks.sql
 -- Checks the dbt layer: the project object, the models, row counts against
--- RAW, the governance attached by dbt (PII tags, region row access policy)
--- and what each role actually sees.
+-- RAW, the governance attached by dbt (PII tags, region row access policy),
+-- what each role actually sees, incremental runs, and the dbt task graph.
 --
--- Run as: the installer (ACCOUNTADMIN), after scripts/install.sh:
+-- Run as: the installer (ACCOUNTADMIN), after scripts/install.sh and after
+-- the dbt task graph has run once (it runs after every RAW load: the daily
+-- load at 06:00, or phase2_checks.sql, which loads twice):
 --   snow sql -c <connection> -f tests/sql/phase3_checks.sql
--- Changes: maps the installer's own user to one region in
--- GOVERNANCE.USER_REGION_MAP for check D11, and removes the mapping at the
--- end (and at the start, in case an earlier run stopped half way).
+-- Changes:
+--   - maps the installer's own user to one region in
+--     GOVERNANCE.USER_REGION_MAP for check D11, and removes the mapping at
+--     the end (and at the start, in case an earlier run stopped half way);
+--   - runs the incremental models twice (EXECUTE DBT PROJECT): the second
+--     run must merge nothing (D13). About a minute.
 -- Everything else is SELECT.
 --
 -- Output: the LAST result is a table with one line per check and a
@@ -132,6 +137,67 @@ USE ROLE solenne_platform_admin;
 DELETE FROM solenne_admin.governance.user_region_map
 WHERE user_name = $installer;
 
+-- --- Incremental: a second run right after the first one merges nothing -----------
+USE ROLE solenne_transformer;
+USE WAREHOUSE solenne_transform_wh;
+USE SECONDARY ROLES NONE;
+
+EXECUTE DBT PROJECT solenne_admin.ops.solenne_dbt
+ARGS = 'run --select config.materialized:incremental --target prod';
+SET second_run_start = CURRENT_TIMESTAMP();
+EXECUTE DBT PROJECT solenne_admin.ops.solenne_dbt
+ARGS = 'run --select config.materialized:incremental --target prod';
+
+-- The dbt task graph and its stream, as their owner sees them.
+SHOW TASKS IN SCHEMA solenne_admin.ops;
+SET qid = LAST_QUERY_ID();
+SET d14 = (
+    SELECT LISTAGG("name" || ':' || "state", ',') WITHIN GROUP (ORDER BY "name")
+    FROM TABLE(RESULT_SCAN($qid))
+);
+
+SHOW STREAMS IN SCHEMA solenne_admin.ops;
+SET qid = LAST_QUERY_ID();
+SET d15 = (
+    SELECT LISTAGG("name" || ':' || "mode" || ':stale=' || "stale", ',')
+    FROM TABLE(RESULT_SCAN($qid))
+);
+
+-- Last completed run of each task of the graph.
+SET d16 = (
+    SELECT LISTAGG(name || ':' || state, ',') WITHIN GROUP (ORDER BY name)
+    FROM (
+        SELECT
+            name,
+            state
+        FROM TABLE(solenne_admin.information_schema.task_history(result_limit => 1000))
+        WHERE database_name = 'SOLENNE_ADMIN'
+            AND STARTSWITH(name, 'DBT_')
+            AND state NOT IN ('SCHEDULED', 'EXECUTING')
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY name ORDER BY scheduled_time DESC) = 1
+    )
+);
+
+SET d17 = (
+    SELECT IFF(COUNT(*) > 0 AND MIN(load_count) >= 1, 'true', 'false')
+    FROM solenne_admin.ops.dbt_trigger_log
+);
+
+-- MERGE statements of the second run, from the query history (ACCOUNTADMIN
+-- sees every user's queries on the warehouse).
+USE ROLE accountadmin;
+SET d13 = (
+    SELECT COUNT(*) || ' merges, ' || COALESCE(SUM(rows_produced), 0) || ' rows'
+    FROM TABLE(
+        information_schema.query_history_by_warehouse(
+            warehouse_name => 'SOLENNE_TRANSFORM_WH', result_limit => 10000
+        )
+    )
+    WHERE query_type = 'MERGE'
+        AND start_time >= $second_run_start
+        AND execution_status = 'SUCCESS'
+);
+
 -- --- Result ----------------------------------------------------------------------------
 USE SECONDARY ROLES ALL;
 
@@ -169,6 +235,19 @@ FROM (
         ('D09 ANALYST: exact personal values seen', '0', $d09::VARCHAR),
         ('D10 ANALYST: regions seen', '12', $d10::VARCHAR),
         ('D11 REGION_MANAGER mapped to one region sees', 'Auvergne-Rhône-Alpes', COALESCE($d11, '')),
-        ('D12 DATA_SCIENTIST: exact birth dates', 'true', $d12)
+        ('D12 DATA_SCIENTIST: exact birth dates', 'true', $d12),
+        ('D13 second incremental run: MERGE statements, rows', '4 merges, 0 rows', $d13),
+        (
+            'D14 dbt tasks',
+            'DBT_BUILD:started,DBT_SOURCE_FRESHNESS:started,DBT_TRIGGER:started',
+            COALESCE($d14, '')
+        ),
+        ('D15 stream on the load log', 'RAW_LOAD_LOG_STREAM:APPEND_ONLY:stale=false', COALESCE($d15, '')),
+        (
+            'D16 last run of each dbt task',
+            'DBT_BUILD:SUCCEEDED,DBT_SOURCE_FRESHNESS:SUCCEEDED,DBT_TRIGGER:SUCCEEDED',
+            COALESCE($d16, '')
+        ),
+        ('D17 trigger log: every run consumed a load', 'true', $d17)
 )
 ORDER BY check_name;
