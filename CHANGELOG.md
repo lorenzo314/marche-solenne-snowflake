@@ -7,9 +7,12 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 - Phase 4, dashboard infrastructure:
   - Functional role `SOLENNE_DASHBOARD_OWNER`: owns the Streamlit apps, has no data access of its own. Access role `SOLENNE_APPS.AR_DASHBOARDS_RW` (create Streamlit apps).
-  - `setup/12_dashboard.sql`: compute pool `SOLENNE_DASHBOARD_POOL` (one `CPU_X64_XS` node), PyPI integration `SOLENNE_PYPI_EAI` (Snowflake-managed network rule), and caller grants so the app reads the marts with the viewer's privileges (restricted caller's rights): the region policy and masking apply to the person looking at the app.
+  - `setup/12_dashboard.sql`: compute pool `SOLENNE_DASHBOARD_POOL` (one `CPU_X64_XS` node) and caller grants so the app reads the marts with the viewer's privileges (restricted caller's rights): the region policy and masking apply to the person looking at the app.
   - `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the platform admin role.
-  - Teardown drops the compute pool, the integration and the new role.
+  - Teardown drops the compute pool and the new role.
+
+### Fixed
+- `12_dashboard.sql`: Python packages come from Snowflake's shared PyPI repository instead of an external access integration, which trial accounts refuse (error 509009).
 
 ### Changed
 - `phase1_checks.sql` C01, C02, C09: 7 functional roles, 4 access roles in `SOLENNE_APPS`.

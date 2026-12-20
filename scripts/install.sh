@@ -178,7 +178,7 @@ snow dbt execute "${dbt_options[@]}" "${DBT_PROJECT}" build
 echo "==> 11_dbt_tasks.sql"
 snow sql --connection "${connection}" --filename "${SETUP_DIR}/11_dbt_tasks.sql" > /dev/null
 
-# Dashboard infrastructure: compute pool, PyPI access, caller grants.
+# Dashboard infrastructure: compute pool, caller grants.
 echo "==> 12_dashboard.sql"
 snow sql --connection "${connection}" --filename "${SETUP_DIR}/12_dashboard.sql" > /dev/null
 

@@ -27,8 +27,7 @@ done
 
 if [[ "${assume_yes}" != true ]]; then
   echo "This drops the SOLENNE_* databases (and their data), warehouses,"
-  echo "resource monitor, compute pool, PyPI integration, roles, and the"
-  echo "DEMO_* and SVC_* users."
+  echo "resource monitor, compute pool, roles, and the DEMO_* and SVC_* users."
   read -r -p "Type 'teardown' to continue: " answer
   [[ "${answer}" == "teardown" ]] || { echo "Cancelled."; exit 1; }
 fi
@@ -36,5 +35,5 @@ fi
 snow sql --connection "${connection}" --filename "${REPO_ROOT}/setup/99_teardown.sql"
 
 echo
-echo "Done. The last seven results must all be 0."
+echo "Done. The last six results must all be 0."
 echo "The service user keys in .keys/ were kept; delete the folder if you no longer need them."

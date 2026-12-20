@@ -103,7 +103,7 @@ dbt runs inside Snowflake ([dbt Projects on Snowflake](https://docs.snowflake.co
 scripts/teardown.sh -c solenne
 ```
 
-This removes every object the repository created: users, databases, warehouses, resource monitor, compute pool, PyPI integration and roles. The repository changes no account parameter.
+This removes every object the repository created: users, databases, warehouses, resource monitor, compute pool and roles. The repository changes no account parameter.
 
 ## Design choices
 

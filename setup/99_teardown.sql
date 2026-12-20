@@ -34,7 +34,6 @@ DROP DATABASE IF EXISTS solenne_admin;
 --    it can be dropped.
 ALTER COMPUTE POOL IF EXISTS solenne_dashboard_pool STOP ALL;
 DROP COMPUTE POOL IF EXISTS solenne_dashboard_pool;
-DROP EXTERNAL ACCESS INTEGRATION IF EXISTS solenne_pypi_eai;
 
 -- 4. Warehouses, then the resource monitor that capped them.
 DROP WAREHOUSE IF EXISTS solenne_load_wh;
@@ -69,9 +68,6 @@ SELECT COUNT(*) AS remaining_databases FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
 
 SHOW COMPUTE POOLS LIKE 'SOLENNE%';
 SELECT COUNT(*) AS remaining_compute_pools FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-
-SHOW INTEGRATIONS LIKE 'SOLENNE%';
-SELECT COUNT(*) AS remaining_integrations FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
 
 SHOW WAREHOUSES LIKE 'SOLENNE%';
 SELECT COUNT(*) AS remaining_warehouses FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));

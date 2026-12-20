@@ -1,12 +1,21 @@
 -- =============================================================================
 -- 12_dashboard.sql
--- What the Streamlit dashboard needs before it is deployed: a compute pool,
--- access to PyPI, and the caller grants that let the app query the marts
--- with the VIEWER's privileges.
+-- What the Streamlit dashboard needs before it is deployed: a compute pool
+-- and the caller grants that let the app query the marts with the VIEWER's
+-- privileges.
 --
--- Run as: ACCOUNTADMIN (switches to SOLENNE_PLATFORM_ADMIN for the objects it
--- owns). Idempotent: IF NOT EXISTS + ALTER for the pool and the integration,
--- GRANT is a no-op when the grant exists.
+-- Python packages: a container runtime installs the app's pyproject.toml
+-- with uv and has no network access by default. The app uses Snowflake's
+-- shared PyPI mirror, the artifact repository
+-- SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY (attached when the app is
+-- deployed). Using it needs the database role SNOWFLAKE.PYPI_REPOSITORY_USER,
+-- which Snowflake grants to PUBLIC. An external access integration to PyPI
+-- would also work on a paid account, but trial accounts refuse external
+-- access (error 509009).
+--
+-- Run as: SOLENNE_PLATFORM_ADMIN (granted to the installer in 01_roles.sql).
+-- Idempotent: IF NOT EXISTS + ALTER for the pool, GRANT is a no-op when the
+-- grant exists.
 --
 -- Why "restricted caller's rights":
 --   A Streamlit app normally runs with its OWNER's rights. CURRENT_USER() and
@@ -54,31 +63,11 @@ ALTER COMPUTE POOL solenne_dashboard_pool SET
 GRANT USAGE, MONITOR ON COMPUTE POOL solenne_dashboard_pool TO ROLE solenne_dashboard_owner;
 
 -- -----------------------------------------------------------------------------
--- PyPI: a container runtime installs the app's Python packages (pyproject.toml)
--- with uv, and has no network access by default. The integration uses the
--- network rule Snowflake maintains for PyPI. Integrations are account objects,
--- created by ACCOUNTADMIN; 99_teardown.sql drops it.
--- -----------------------------------------------------------------------------
-USE ROLE accountadmin;
-
-CREATE EXTERNAL ACCESS INTEGRATION IF NOT EXISTS solenne_pypi_eai
-    ALLOWED_NETWORK_RULES = (snowflake.external_access.pypi_rule)
-    ENABLED = TRUE
-    COMMENT = 'Marché Solenne: install Python packages from PyPI in the Streamlit dashboard';
-
-ALTER EXTERNAL ACCESS INTEGRATION solenne_pypi_eai SET
-    ALLOWED_NETWORK_RULES = (snowflake.external_access.pypi_rule)
-    ENABLED = TRUE;
-
-GRANT USAGE ON INTEGRATION solenne_pypi_eai TO ROLE solenne_dashboard_owner;
-
--- -----------------------------------------------------------------------------
 -- Caller grants: which of the viewer's privileges the dashboard may use.
 -- They grant nothing to the owner role itself. A viewer still needs the
 -- privilege (functional role -> AR_MARTS_R), and REGION_RAP still filters.
 -- INHERITED ... ON ALL TABLES also covers marts that dbt creates later.
 -- -----------------------------------------------------------------------------
-USE ROLE solenne_platform_admin;
 
 GRANT CALLER USAGE ON DATABASE solenne_analytics TO ROLE solenne_dashboard_owner;
 GRANT CALLER USAGE ON SCHEMA solenne_analytics.marts TO ROLE solenne_dashboard_owner;
