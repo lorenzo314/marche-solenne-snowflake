@@ -184,12 +184,14 @@ SET d17 = (
 );
 
 -- MERGE statements of the second run, from the query history (ACCOUNTADMIN
--- sees every user's queries on the warehouse).
+-- sees every user's queries on the warehouse). Any database's
+-- INFORMATION_SCHEMA serves account-wide history; it must be named, as the
+-- session has no current database.
 USE ROLE accountadmin;
 SET d13 = (
     SELECT COUNT(*) || ' merges, ' || COALESCE(SUM(rows_produced), 0) || ' rows'
     FROM TABLE(
-        information_schema.query_history_by_warehouse(
+        solenne_admin.information_schema.query_history_by_warehouse(
             warehouse_name => 'SOLENNE_TRANSFORM_WH', result_limit => 10000
         )
     )

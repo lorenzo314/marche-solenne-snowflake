@@ -24,6 +24,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - `LOAD_RAW_FILES` writes one row to `RAW_LOAD_LOG` after its last COPY, also when no new file arrived.
 - `09_seed_history.sql` pauses the dbt task graph during a re-install; `11_dbt_tasks.sql` resumes it.
 
+### Fixed
+- `phase3_checks.sql` D13: `QUERY_HISTORY_BY_WAREHOUSE` is called through `SOLENNE_ADMIN.INFORMATION_SCHEMA` (error 002004, invalid identifier, with no current database).
+
 ## [0.2.0-phase2] - 2026-12-17
 
 ### Added
