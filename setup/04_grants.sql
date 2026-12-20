@@ -21,6 +21,7 @@
 --   ANALYST         ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R
 --   REGION_MANAGER  ANALYTICS: MARTS_R           APPS: DASHBOARDS_R
 --   DATA_SCIENTIST  ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R, ML_RW
+--   DASHBOARD_OWNER APPS: DASHBOARDS_RW (no data access role: see 12_dashboard.sql)
 -- =============================================================================
 
 USE ROLE solenne_platform_admin;
@@ -154,12 +155,19 @@ GRANT CREATE TABLE, CREATE VIEW ON SCHEMA solenne_analytics.marts
 -- SOLENNE_APPS
 -- #############################################################################
 
--- --- DASHBOARDS: Streamlit apps are deployed by the platform admin role
+-- --- DASHBOARDS: Streamlit apps, deployed by SOLENNE_DASHBOARD_OWNER
 -- (snow streamlit deploy); readers only need USAGE on the app.
 CREATE OR ALTER DATABASE ROLE solenne_apps.ar_dashboards_r COMMENT = 'Open the Streamlit apps';
+CREATE OR ALTER DATABASE ROLE solenne_apps.ar_dashboards_rw COMMENT = 'Deploy Streamlit apps';
+GRANT DATABASE ROLE solenne_apps.ar_dashboards_r TO DATABASE ROLE solenne_apps.ar_dashboards_rw;
+
 GRANT USAGE ON DATABASE solenne_apps TO DATABASE ROLE solenne_apps.ar_dashboards_r;
 GRANT USAGE ON SCHEMA solenne_apps.dashboards TO DATABASE ROLE solenne_apps.ar_dashboards_r;
 GRANT USAGE ON FUTURE STREAMLITS IN SCHEMA solenne_apps.dashboards TO DATABASE ROLE solenne_apps.ar_dashboards_r;
+
+-- CREATE STAGE: the Snowflake CLI may upload the app files to a stage first.
+GRANT CREATE STREAMLIT, CREATE STAGE ON SCHEMA solenne_apps.dashboards
+    TO DATABASE ROLE solenne_apps.ar_dashboards_rw;
 
 -- --- ML: models and their output tables -----------------------------------
 CREATE OR ALTER DATABASE ROLE solenne_apps.ar_ml_r COMMENT = 'Read ML outputs';
@@ -243,3 +251,8 @@ GRANT DATABASE ROLE solenne_analytics.ar_core_r TO ROLE solenne_data_scientist;
 GRANT DATABASE ROLE solenne_analytics.ar_marts_r TO ROLE solenne_data_scientist;
 GRANT DATABASE ROLE solenne_apps.ar_dashboards_r TO ROLE solenne_data_scientist;
 GRANT DATABASE ROLE solenne_apps.ar_ml_rw TO ROLE solenne_data_scientist;
+
+-- DASHBOARD_OWNER: deploys the Streamlit apps. No ANALYTICS access role: the
+-- app reads the marts with the viewer's privileges (caller grants in
+-- 12_dashboard.sql), so it can never show more than the viewer may see.
+GRANT DATABASE ROLE solenne_apps.ar_dashboards_rw TO ROLE solenne_dashboard_owner;

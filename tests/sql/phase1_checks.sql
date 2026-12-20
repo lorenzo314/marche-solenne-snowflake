@@ -201,15 +201,15 @@ SELECT
 FROM (
     SELECT column1 AS check_name, column2::VARCHAR AS expected, column3::VARCHAR AS actual
     FROM VALUES
-        ('C01 functional roles exist', '6', $c01::VARCHAR),
-        ('C02 platform admin inherits the 5 other roles', '5', $c02::VARCHAR),
+        ('C01 functional roles exist', '7', $c01::VARCHAR),
+        ('C02 platform admin inherits the 6 other roles', '6', $c02::VARCHAR),
         ('C03 platform admin granted to SYSADMIN', '1', $c03::VARCHAR),
         ('C04 warehouses: owner, XSMALL, 60 s, resource monitor', '4', $c04::VARCHAR),
         ('C05 databases owned by platform admin', '4', $c05::VARCHAR),
         ('C06 schemas with managed access', '12', $c06::VARCHAR),
         ('C07 PUBLIC schemas left', '0', $c07::VARCHAR),
         ('C08 RAW tables', '6', $c08::VARCHAR),
-        ('C09 access roles RAW / ANALYTICS / APPS', '8/6/3', $c09a || '/' || $c09b || '/' || $c09c),
+        ('C09 access roles RAW / ANALYTICS / APPS', '8/6/4', $c09a || '/' || $c09b || '/' || $c09c),
         ('C10 future grants in RAW.POS', '3', $c10::VARCHAR),
         ('C11 masking policies', '3', $c11::VARCHAR),
         ('C12 row access policies', '1', $c12::VARCHAR),

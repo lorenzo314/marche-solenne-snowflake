@@ -31,7 +31,8 @@ DBT_PROJECT="solenne_dbt"
 DBT_VERSION="1.11.11"
 
 # Files run by this script, in order, before the dbt deployment.
-# 11_dbt_tasks.sql runs after it; 99_teardown.sql is never run from here.
+# 11_dbt_tasks.sql and 12_dashboard.sql run after it; 99_teardown.sql is
+# never run from here.
 SETUP_FILES=(
   00_preflight.sql
   01_roles.sql
@@ -176,6 +177,10 @@ snow dbt execute "${dbt_options[@]}" "${DBT_PROJECT}" build
 # transformer, triggered by the loader's load log).
 echo "==> 11_dbt_tasks.sql"
 snow sql --connection "${connection}" --filename "${SETUP_DIR}/11_dbt_tasks.sql" > /dev/null
+
+# Dashboard infrastructure: compute pool, PyPI access, caller grants.
+echo "==> 12_dashboard.sql"
+snow sql --connection "${connection}" --filename "${SETUP_DIR}/12_dashboard.sql" > /dev/null
 
 cat <<EOF
 

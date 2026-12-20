@@ -5,7 +5,7 @@ The platform uses two layers of roles, as Snowflake recommends:
 - **Functional roles** (account roles) describe *who* someone is: a loader, an analyst, a regional manager. Users get functional roles only.
 - **Access roles** (database roles) describe *what* can be done on one schema: read (`_R`) or read-write (`_RW`). Functional roles get access roles.
 
-Access roles are database roles, so they live inside their database and are dropped with it. The account keeps only the six functional roles.
+Access roles are database roles, so they live inside their database and are dropped with it. The account keeps only the seven functional roles.
 
 ## Functional roles
 
@@ -16,6 +16,7 @@ graph BT
     ANALYST[SOLENNE_ANALYST] --> PA
     RM[SOLENNE_REGION_MANAGER] --> PA
     DS[SOLENNE_DATA_SCIENTIST] --> PA
+    DO[SOLENNE_DASHBOARD_OWNER] --> PA
     PA --> SYSADMIN
     SYSADMIN --> ACCOUNTADMIN
 ```
@@ -28,8 +29,9 @@ graph BT
 | `SOLENNE_ANALYST` | `DEMO_ANALYST` | Reads `CORE` and `MARTS`, all regions. Customer birth dates and home locations are generalised. |
 | `SOLENNE_REGION_MANAGER` | `DEMO_MANAGER_LYON`, `DEMO_MANAGER_PACA` | Sales dashboard and `MARTS`, only for the regions mapped to the user. |
 | `SOLENNE_DATA_SCIENTIST` | `DEMO_DATA_SCIENTIST` | Reads `CORE` and `MARTS` with clear personal data, trains models in `SOLENNE_APPS.ML`. |
+| `SOLENNE_DASHBOARD_OWNER` | Dashboard deployment | Owns the Streamlit apps in `SOLENNE_APPS.DASHBOARDS`. Reads no data itself: the app queries the marts with the viewer's privileges (restricted caller's rights, `setup/12_dashboard.sql`). |
 
-Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the dbt project, its models and tasks, which `SOLENNE_TRANSFORMER` owns, and the ingestion procedures, tasks and load log, which `SOLENNE_LOADER` owns. A task runs with its owner's privileges, so each automated job gets only what it needs. Account privilege: `EXECUTE TASK` for the loader and the transformer.
+Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the dbt project, its models and tasks, which `SOLENNE_TRANSFORMER` owns, and the ingestion procedures, tasks and load log, which `SOLENNE_LOADER` owns. A task runs with its owner's privileges, so each automated job gets only what it needs. Account privileges: `EXECUTE TASK` for the loader and the transformer; `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the platform admin (dashboard).
 
 ## Access roles
 
@@ -38,7 +40,7 @@ Roles are created and owned by `USERADMIN`. Objects are created and owned by `SO
 | `SOLENNE_RAW` | `AR_LANDING_R` / `_RW` | Stage READ, file format USAGE / + stage WRITE |
 | | `AR_POS_R` / `_RW`, `AR_MASTER_R` / `_RW`, `AR_FEEDBACK_R` / `_RW` | SELECT / + INSERT (append only) |
 | `SOLENNE_ANALYTICS` | `AR_STAGING_R` / `_RW`, `AR_CORE_R` / `_RW`, `AR_MARTS_R` / `_RW` | SELECT / + CREATE TABLE, CREATE VIEW |
-| `SOLENNE_APPS` | `AR_DASHBOARDS_R` | USAGE on Streamlit apps |
+| `SOLENNE_APPS` | `AR_DASHBOARDS_R` / `_RW` | USAGE on Streamlit apps / + CREATE STREAMLIT, CREATE STAGE |
 | | `AR_ML_R` / `_RW` | SELECT / + CREATE TABLE, VIEW, ML forecast and anomaly detection models |
 | `SOLENNE_ADMIN` | `AR_OPS_R` / `_RW` | SELECT on the run logs in `OPS` / + CREATE PROCEDURE, TASK, TABLE, STREAM, DBT PROJECT in `OPS`, READ on the code stage |
 
@@ -51,6 +53,7 @@ Each `_RW` role includes its `_R` role. Every privilege is granted on existing o
 | ANALYST | | CORE_R, MARTS_R | DASHBOARDS_R |
 | REGION_MANAGER | | MARTS_R | DASHBOARDS_R |
 | DATA_SCIENTIST | | CORE_R, MARTS_R | DASHBOARDS_R, ML_RW |
+| DASHBOARD_OWNER | | | DASHBOARDS_RW |
 
 ## Managed access schemas
 

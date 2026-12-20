@@ -19,7 +19,9 @@
 --               ├─ SOLENNE_TRANSFORMER      reads RAW, builds SOLENNE_ANALYTICS
 --               ├─ SOLENNE_ANALYST          reads CORE + MARTS, PII masked
 --               ├─ SOLENNE_REGION_MANAGER   dashboard + MARTS, own region only
---               └─ SOLENNE_DATA_SCIENTIST   reads CORE, writes SOLENNE_APPS.ML
+--               ├─ SOLENNE_DATA_SCIENTIST   reads CORE, writes SOLENNE_APPS.ML
+--               └─ SOLENNE_DASHBOARD_OWNER  owns the Streamlit app; reads no data
+--                                           itself (caller's rights, 12_dashboard.sql)
 -- =============================================================================
 
 -- USERADMIN creates and owns roles (Snowflake's recommended split:
@@ -44,6 +46,9 @@ CREATE OR ALTER ROLE solenne_region_manager
 CREATE OR ALTER ROLE solenne_data_scientist
     COMMENT = 'Marché Solenne: data science. Reads CORE, writes SOLENNE_APPS.ML.';
 
+CREATE OR ALTER ROLE solenne_dashboard_owner
+    COMMENT = 'Marché Solenne: owns the Streamlit dashboard. No data access of its own: the app queries with the viewer''s rights.';
+
 -- Hierarchy: every functional role rolls up to the platform admin role,
 -- which rolls up to SYSADMIN, so system administrators keep control of
 -- everything the repository creates.
@@ -52,6 +57,7 @@ GRANT ROLE solenne_transformer TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_analyst TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_region_manager TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_data_scientist TO ROLE solenne_platform_admin;
+GRANT ROLE solenne_dashboard_owner TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_platform_admin TO ROLE sysadmin;
 
 -- The installer uses SOLENNE_PLATFORM_ADMIN in the next scripts, so objects
@@ -79,5 +85,11 @@ GRANT APPLY TAG ON ACCOUNT TO ROLE solenne_platform_admin;
 GRANT EXECUTE TASK ON ACCOUNT TO ROLE solenne_loader;
 GRANT EXECUTE TASK ON ACCOUNT TO ROLE solenne_transformer;
 
--- Later phases add EXECUTE ALERT (phase 5) and READ SESSION (phase 4) when
--- the objects that need them exist.
+-- Dashboard (12_dashboard.sql): the Streamlit app runs on a container runtime
+-- in a compute pool, and queries with the viewer's privileges ("restricted
+-- caller's rights"). The platform admin creates the pool and decides which of
+-- the viewer's privileges the app may use (caller grants).
+GRANT CREATE COMPUTE POOL ON ACCOUNT TO ROLE solenne_platform_admin;
+GRANT MANAGE CALLER GRANTS ON ACCOUNT TO ROLE solenne_platform_admin;
+
+-- Phase 5 adds EXECUTE ALERT when the alerts exist.
