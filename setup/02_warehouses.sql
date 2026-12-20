@@ -75,9 +75,11 @@ GRANT USAGE, OPERATE ON WAREHOUSE solenne_transform_wh TO ROLE solenne_transform
 GRANT USAGE ON WAREHOUSE solenne_bi_wh TO ROLE solenne_analyst;
 GRANT USAGE ON WAREHOUSE solenne_bi_wh TO ROLE solenne_region_manager;
 GRANT USAGE, OPERATE ON WAREHOUSE solenne_ds_wh TO ROLE solenne_data_scientist;
--- The dashboard's query warehouse. Its queries run with the viewer's
--- privileges; the owner needs USAGE to create and start the app.
+-- The dashboard's warehouse. The owner needs USAGE to create and start the
+-- app; the app's queries run as the viewer, who also needs USAGE (analysts
+-- and regional managers above, data scientists here).
 GRANT USAGE ON WAREHOUSE solenne_bi_wh TO ROLE solenne_dashboard_owner;
+GRANT USAGE ON WAREHOUSE solenne_bi_wh TO ROLE solenne_data_scientist;
 
 -- -----------------------------------------------------------------------------
 -- Resource monitor: a monthly cap for the four warehouses.

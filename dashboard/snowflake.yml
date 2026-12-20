@@ -1,0 +1,22 @@
+# Streamlit dashboard of the Marché Solenne platform.
+# Deploy with scripts/deploy_dashboard.sh (snow streamlit deploy, then the
+# PyPI repository is attached again: a redeploy drops it).
+definition_version: 2
+entities:
+  solenne_dashboard:
+    type: streamlit
+    identifier:
+      name: solenne_dashboard
+      database: solenne_apps
+      schema: dashboards
+    title: "Marché Solenne – sales"
+    comment: "Marché Solenne sales dashboard. Queries run with the viewer's rights."
+    query_warehouse: solenne_bi_wh
+    runtime_name: SYSTEM$ST_CONTAINER_RUNTIME_PY3_11
+    compute_pool: solenne_dashboard_pool
+    main_file: streamlit_app.py
+    artifacts:
+      - streamlit_app.py
+      - common.py
+      - pyproject.toml
+      - views/overview.py

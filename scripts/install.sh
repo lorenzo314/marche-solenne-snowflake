@@ -182,6 +182,9 @@ snow sql --connection "${connection}" --filename "${SETUP_DIR}/11_dbt_tasks.sql"
 echo "==> 12_dashboard.sql"
 snow sql --connection "${connection}" --filename "${SETUP_DIR}/12_dashboard.sql" > /dev/null
 
+echo "==> Streamlit dashboard"
+"${REPO_ROOT}/scripts/deploy_dashboard.sh" --connection "${connection}"
+
 cat <<EOF
 
 Installation complete.
@@ -192,6 +195,8 @@ Next steps:
        snow sql -c ${connection} -f tests/sql/phase2_checks.sql
        snow sql -c ${connection} -f tests/sql/phase3_checks.sql
   2. Sign in to Snowsight as DEMO_ANALYST, DEMO_MANAGER_LYON, DEMO_MANAGER_PACA
-     or DEMO_DATA_SCIENTIST with the demo password.
+     or DEMO_DATA_SCIENTIST with the demo password, and open the dashboard
+     (Projects > Streamlit > Marché Solenne – sales): each user sees only the
+     regions their role allows.
   3. To remove everything: scripts/teardown.sh -c ${connection}
 EOF

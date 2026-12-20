@@ -30,6 +30,10 @@
 --   a caller grant lists below (USAGE on the marts database and schema,
 --   SELECT on the mart tables, USAGE on the BI warehouse). The owner role has
 --   no SELECT of its own: the owner connection cannot read any data.
+--   A caller's-rights session starts on the viewer's default warehouse; the
+--   app switches it to SOLENNE_BI_WH (dashboard/common.py).
+--
+-- Deploy the app itself with scripts/deploy_dashboard.sh.
 --
 -- Cost: the app runs on one CPU_X64_XS node of SOLENNE_DASHBOARD_POOL while
 -- it is in use, and stops after three days without a viewer; the pool then

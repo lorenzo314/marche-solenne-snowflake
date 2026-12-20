@@ -24,8 +24,8 @@ jobs:
 
       - name: Lint Python (ruff)
         run: |
-          ruff check generator
-          ruff format --check generator
+          ruff check generator dashboard
+          ruff format --check generator dashboard
 
       - name: Lint shell scripts (shellcheck)
         run: shellcheck scripts/*.sh
