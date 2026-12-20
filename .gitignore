@@ -12,6 +12,9 @@ dbt/target/
 dbt/logs/
 dbt/dbt_packages/
 
+# Snowflake CLI: bundle built by `snow streamlit deploy`
+dashboard/output/
+
 # Snowflake CLI / local secrets
 .env
 config.toml
