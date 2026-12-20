@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - `phase3_checks.sql` D13: `QUERY_HISTORY_BY_WAREHOUSE` is called through `SOLENNE_ADMIN.INFORMATION_SCHEMA` (error 002004, invalid identifier, with no current database).
+- `phase3_checks.sql` D16: skipped trigger evaluations (stream empty, the normal state between loads) no longer count as the last run.
 
 ## [0.2.0-phase2] - 2026-12-17
 

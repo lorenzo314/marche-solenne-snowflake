@@ -163,7 +163,9 @@ SET d15 = (
     FROM TABLE(RESULT_SCAN($qid))
 );
 
--- Last completed run of each task of the graph.
+-- Last completed run of each task of the graph. SKIPPED is left out: the
+-- trigger is evaluated again after every run and skips while the stream is
+-- empty, which is its normal state between loads.
 SET d16 = (
     SELECT LISTAGG(name || ':' || state, ',') WITHIN GROUP (ORDER BY name)
     FROM (
@@ -173,7 +175,7 @@ SET d16 = (
         FROM TABLE(solenne_admin.information_schema.task_history(result_limit => 1000))
         WHERE database_name = 'SOLENNE_ADMIN'
             AND STARTSWITH(name, 'DBT_')
-            AND state NOT IN ('SCHEDULED', 'EXECUTING')
+            AND state NOT IN ('SCHEDULED', 'EXECUTING', 'SKIPPED')
         QUALIFY ROW_NUMBER() OVER (PARTITION BY name ORDER BY scheduled_time DESC) = 1
     )
 );
