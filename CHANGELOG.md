@@ -25,7 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `09_seed_history.sql` pauses the dbt task graph during a re-install; `11_dbt_tasks.sql` resumes it.
 
 ### Fixed
-- `phase3_checks.sql` D13: `QUERY_HISTORY_BY_WAREHOUSE` is called through `SOLENNE_ADMIN.INFORMATION_SCHEMA` (error 002004, invalid identifier, with no current database).
+- `phase3_checks.sql` D13: no longer reads the query history, where `ROWS_PRODUCED` of a MERGE that changes nothing is not 0 (66 546 reported, dbt: 0). It runs the incremental models once, then counts the staging rows each model would still pick up: all must be 0. (An earlier fix, which qualified `QUERY_HISTORY_BY_WAREHOUSE` with a database, is replaced by this one.)
 - `phase3_checks.sql` D16: skipped trigger evaluations (stream empty, the normal state between loads) no longer count as the last run.
 
 ## [0.2.0-phase2] - 2026-12-17
