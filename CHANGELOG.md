@@ -4,13 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0-phase4] - 2026-12-21
+
 ### Added
-- Phase 4, dashboard infrastructure:
+- Phase 4, dashboard and security demo:
   - Functional role `SOLENNE_DASHBOARD_OWNER`: owns the Streamlit apps, has no data access of its own. Access role `SOLENNE_APPS.AR_DASHBOARDS_RW` (create Streamlit apps).
   - `setup/12_dashboard.sql`: compute pool `SOLENNE_DASHBOARD_POOL` (one `CPU_X64_XS` node) and caller grants so the app reads the marts with the viewer's privileges (restricted caller's rights): the region policy and masking apply to the person looking at the app.
   - `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the platform admin role.
   - Teardown drops the compute pool and the new role.
-  - `dashboard/`: Streamlit app `SOLENNE_APPS.DASHBOARDS.SOLENNE_DASHBOARD` (container runtime, Streamlit 1.53.1 from Snowflake's shared PyPI repository). Every query runs as the viewer, on `SOLENNE_BI_WH`, and is cached per viewer. First page: sales overview (KPIs, monthly trend, sales by region, store ranking; region, format and period filters).
+  - `dashboard/`: Streamlit app `SOLENNE_APPS.DASHBOARDS.SOLENNE_DASHBOARD` (container runtime, Streamlit 1.53.1 from Snowflake's shared PyPI repository). Every query runs as the viewer, on `SOLENNE_BI_WH`, and is cached per viewer. Page "Sales overview" (KPIs, monthly trend, sales by region, store ranking; region, format and period filters).
   - Dashboard pages "Store detail" (daily or weekly sales, days without sales, weekday profile) and "Categories" (monthly sales by category, seasonality heatmap by sub-category, private-label share of sales and units).
   - Dashboard pages "Reviews" (average rating and negative share by month, stores with the most negative reviews) and "Customers" (RFM segments computed in Snowflake: only counts and averages reach the app; segments by age band).
   - `tests/sql/phase4_checks.sql` (S01–S13): the app, its runtime and PyPI repository, the compute pool, the owner role without data access, caller grants, who can open the app and use its warehouse.
