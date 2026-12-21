@@ -10,11 +10,12 @@
 #   <connection>  Snowflake CLI connection of the installer (Snowflake CLI 3.14
 #                 or later, for container-runtime apps).
 #
-# Two steps, always together: `snow streamlit deploy` re-creates the app
-# without its artifact repository, so the shared PyPI repository is attached
-# again right after (the container runtime installs dashboard/pyproject.toml
-# from it). Attaching it restarts the app: the first page load after a deploy
-# takes a few minutes.
+# Two steps, always together: `snow streamlit deploy` (snowflake.yml has no
+# setting for artifact repositories), then ALTER STREAMLIT attaches Snowflake's
+# shared PyPI repository, from which the container runtime installs
+# dashboard/pyproject.toml. Attaching it restarts the app: the first page load
+# after a deploy takes a few minutes. Check: SHOW STREAMLITS, column
+# artifact_repositories (DESCRIBE STREAMLIT does not show it).
 # =============================================================================
 set -euo pipefail
 
@@ -26,7 +27,7 @@ connection=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -c|--connection) connection="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
 done

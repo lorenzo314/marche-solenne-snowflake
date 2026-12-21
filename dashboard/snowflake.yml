@@ -1,6 +1,6 @@
 # Streamlit dashboard of the Marché Solenne platform.
-# Deploy with scripts/deploy_dashboard.sh (snow streamlit deploy, then the
-# PyPI repository is attached again: a redeploy drops it).
+# Deploy with scripts/deploy_dashboard.sh: snow streamlit deploy, then
+# ALTER STREAMLIT attaches the PyPI repository (no setting for it here).
 definition_version: 2
 entities:
   solenne_dashboard:

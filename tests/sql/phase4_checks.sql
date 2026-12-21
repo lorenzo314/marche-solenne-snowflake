@@ -35,6 +35,16 @@ SET s01 = (
     )
     FROM TABLE(RESULT_SCAN($qid))
 );
+-- Attached by scripts/deploy_dashboard.sh. Shown by SHOW STREAMLITS
+-- (column artifact_repositories), not by DESCRIBE STREAMLIT.
+SET s03 = (
+    SELECT IFF(
+        CONTAINS(UPPER(OBJECT_CONSTRUCT(*):"artifact_repositories"::VARCHAR), 'PYPI_SHARED_REPOSITORY'),
+        'true', 'false'
+    )
+    FROM TABLE(RESULT_SCAN($qid))
+    WHERE OBJECT_CONSTRUCT(*):"name"::VARCHAR = 'SOLENNE_DASHBOARD'
+);
 
 DESCRIBE STREAMLIT solenne_apps.dashboards.solenne_dashboard;
 SET qid = LAST_QUERY_ID();
@@ -42,11 +52,6 @@ SET s02 = (
     SELECT UPPER(
         OBJECT_CONSTRUCT(*):"runtime_name"::VARCHAR || ':' || OBJECT_CONSTRUCT(*):"compute_pool"::VARCHAR
     )
-    FROM TABLE(RESULT_SCAN($qid))
-);
--- A redeploy drops the repository: scripts/deploy_dashboard.sh attaches it again.
-SET s03 = (
-    SELECT IFF(CONTAINS(UPPER(OBJECT_CONSTRUCT(*)::VARCHAR), 'PYPI_SHARED_REPOSITORY'), 'true', 'false')
     FROM TABLE(RESULT_SCAN($qid))
 );
 
@@ -63,7 +68,9 @@ SET s04 = (
 
 -- --- Owner role: no data access of its own ---------------------------------------------
 -- No SELECT grant and no ANALYTICS access role: the app's own connection
--- cannot read any data; only the viewer's privileges can.
+-- cannot read any data; only the viewer's privileges can. Besides the app,
+-- the role owns the stage the Snowflake CLI uploads the app files to, and
+-- uses the Snowpark Container Services service the app runs as.
 SHOW GRANTS TO ROLE solenne_dashboard_owner;
 SET qid = LAST_QUERY_ID();
 SET s05 = (
@@ -158,7 +165,8 @@ FROM (
         ('S05 owner role: SELECT grants and ANALYTICS access roles', '0', $s05::VARCHAR),
         (
             'S06 owner role: privileges',
-            'MONITOR COMPUTE_POOL,OWNERSHIP STREAMLIT,USAGE COMPUTE_POOL,USAGE DATABASE_ROLE,USAGE WAREHOUSE',
+            'MONITOR COMPUTE_POOL,MONITOR SERVICE,OWNERSHIP STAGE,OWNERSHIP STREAMLIT,USAGE COMPUTE_POOL,'
+            || 'USAGE DATABASE_ROLE,USAGE SERVICE,USAGE SERVICE ROLE,USAGE WAREHOUSE',
             COALESCE($s06, '')
         ),
         ('S07 owner role: caller grants', '4', $s07::VARCHAR),

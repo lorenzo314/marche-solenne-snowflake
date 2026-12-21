@@ -15,9 +15,10 @@ All notable changes to this project are documented here. The format follows [Kee
   - Dashboard pages "Reviews" (average rating and negative share by month, stores with the most negative reviews) and "Customers" (RFM segments computed in Snowflake: only counts and averages reach the app; segments by age band).
   - `tests/sql/phase4_checks.sql` (S01–S13): the app, its runtime and PyPI repository, the compute pool, the owner role without data access, caller grants, who can open the app and use its warehouse.
   - `docs/security_demo.md`: what each demo user sees in worksheets and in the dashboard, and why the dashboard uses restricted caller's rights. README: dashboard section.
-  - `scripts/deploy_dashboard.sh`: deploys the app and attaches the PyPI repository again (a redeploy drops it). `install.sh` runs it last.
+  - `scripts/deploy_dashboard.sh`: deploys the app and attaches Snowflake's PyPI repository (`snowflake.yml` has no setting for it). `install.sh` runs it last.
 
 ### Fixed
+- `phase4_checks.sql`: S03 reads the PyPI repository from `SHOW STREAMLITS` (`DESCRIBE STREAMLIT` does not show it); S06 lists the stage the CLI creates and the container service the app runs as.
 - `phase4_checks.sql`: select a warehouse first (`RESULT_SCAN` failed with 000606 when the installer's session had none).
 - `.gitignore`: `dashboard/output/`, the bundle the Snowflake CLI builds on every dashboard deploy.
 - `12_dashboard.sql`: Python packages come from Snowflake's shared PyPI repository instead of an external access integration, which trial accounts refuse (error 509009).
