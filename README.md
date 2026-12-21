@@ -4,7 +4,7 @@ A complete, runnable Snowflake data platform for a fictional French grocery chai
 
 > **Marché Solenne is a fictional company; all data is synthetic.**
 
-> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users), daily ingestion (simulated source files, history since January 2024, daily task) and dbt transformations (staging, core, marts, governance, run after every load). Next: dashboard, operations. See [CHANGELOG.md](CHANGELOG.md).
+> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users), daily ingestion (simulated source files, history since January 2024, daily task), dbt transformations (staging, core, marts, governance, run after every load) and the Streamlit dashboard (each viewer sees only their regions). Next: operations (alerts, cost views). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture
 
@@ -33,7 +33,7 @@ operations
 
 ## Quick start
 
-**You need:** a Snowflake account where you have `ACCOUNTADMIN` (a [free trial](https://signup.snowflake.com/) works: Enterprise edition, any cloud and region), the [Snowflake CLI](https://docs.snowflake.com/en/developer-guide/snowflake-cli/installation/installation) (`snow`, version 3.13 or later), `openssl` and `bash`.
+**You need:** a Snowflake account where you have `ACCOUNTADMIN` (a [free trial](https://signup.snowflake.com/) works: Enterprise edition, any cloud and region), the [Snowflake CLI](https://docs.snowflake.com/en/developer-guide/snowflake-cli/installation/installation) (`snow`, version 3.14 or later), `openssl` and `bash`.
 
 ```bash
 git clone <this repository> && cd <repository folder>
@@ -41,7 +41,8 @@ git clone <this repository> && cd <repository folder>
 # 1. Tell the Snowflake CLI how to reach your account (once).
 snow connection add            # name it e.g. "solenne"; user with ACCOUNTADMIN
 
-# 2. Install (about 10 minutes: loading the history since 2024, then the first dbt build).
+# 2. Install (about 10 minutes: loading the history since 2024, the first dbt build,
+#    then the dashboard).
 #    You are asked for a password for the demo users.
 scripts/install.sh -c solenne
 
@@ -50,11 +51,12 @@ snow sql -c solenne -f tests/sql/phase1_checks.sql
 snow sql -c solenne -f tests/sql/phase2_checks.sql   # loads twice: starts the dbt graph
 # wait a few minutes for the dbt graph to finish, then:
 snow sql -c solenne -f tests/sql/phase3_checks.sql
+snow sql -c solenne -f tests/sql/phase4_checks.sql
 ```
 
 From then on, new data arrives every morning at 06:00 (Paris time) and dbt runs right after the load.
 
-Then sign in to Snowsight with one of the demo users:
+Then sign in to Snowsight with one of the demo users and open the dashboard (**Projects > Streamlit > Marché Solenne – sales**; the first load after an install takes a few minutes):
 
 | User | Role | Sees |
 |---|---|---|
@@ -63,7 +65,7 @@ Then sign in to Snowsight with one of the demo users:
 | `DEMO_MANAGER_PACA` | `SOLENNE_REGION_MANAGER` | Provence-Alpes-Côte d'Azur only |
 | `DEMO_DATA_SCIENTIST` | `SOLENNE_DATA_SCIENTIST` | All regions, clear personal data, ML schema |
 
-Details: [docs/roles.md](docs/roles.md).
+Details: [docs/roles.md](docs/roles.md). A guided tour of what each user sees, in worksheets and in the dashboard: [docs/security_demo.md](docs/security_demo.md).
 
 ## The data
 
@@ -97,6 +99,22 @@ dbt runs inside Snowflake ([dbt Projects on Snowflake](https://docs.snowflake.co
 
 83 dbt tests run with every build (keys, relationships, accepted values, complete label mappings, mart grain, a reconciliation of the daily mart with the ticket fact), plus source freshness after each build.
 
+## The dashboard
+
+A Streamlit app in `SOLENNE_APPS.DASHBOARDS`, deployed from [dashboard/](dashboard/) by `scripts/deploy_dashboard.sh`. It reads the marts only.
+
+| Page | Shows |
+|---|---|
+| Sales overview | Sales, tickets, average basket and loyalty share; monthly trend; sales by region; store ranking. Filters: region, store format, period |
+| Store detail | One store's sales by day, week or month; days without sales (Toulon was closed in June 2025); average sales by weekday |
+| Categories | Monthly sales by category; seasonality of each sub-category (toys in November–December, garden in spring); private-label share of sales and of units |
+| Reviews | Average rating and share of negative reviews by month; stores with the most negative reviews |
+| Customers | Loyalty customers in RFM segments (champions, loyal, lapsed…) computed in Snowflake; segments by age band |
+
+**Every query runs as the viewer.** A Streamlit app normally runs with its owner's rights, so a row access policy inside it sees the owner, not the person looking at the app: a classic pitfall. This app runs on the container runtime and queries through a *restricted caller's-rights* connection: Snowflake runs each query as the viewer, so the region policy and the masking apply to them, and the app filters nothing itself. The owner role has no data access at all. Details and the alternatives: [docs/security_demo.md](docs/security_demo.md).
+
+**Cost.** The app's Python code runs on a one-node compute pool (`SOLENNE_DASHBOARD_POOL`, `CPU_X64_XS`); its queries run on `SOLENNE_BI_WH`. The app is a long-running service: it stops only after three days without a viewer, and the pool then suspends after 5 minutes. A demo account that is opened once therefore pays for about three days of one XS node. Compute pool credits are not covered by the resource monitor. To stop everything at once: `ALTER COMPUTE POOL solenne_dashboard_pool STOP ALL;` (the next viewer starts it again).
+
 ## Teardown
 
 ```bash
@@ -116,6 +134,7 @@ This removes every object the repository created: users, databases, warehouses, 
 - **Least privilege for automation.** The ingestion procedures and tasks are owned by `SOLENNE_LOADER`, which can append to RAW and nothing else. dbt and its tasks are owned by `SOLENNE_TRANSFORMER`, which reads RAW and writes ANALYTICS.
 - **Event-driven dbt, not a second schedule.** A task graph has one owner, so ingestion and dbt cannot share one without a role that can do both. Instead the loader writes a row to a load log after its last COPY; a stream on that log triggers the transformer's dbt graph. dbt never runs on a half-loaded day, and never waits for a fixed time.
 - **Governance applied by dbt, without gaps.** Marts get the region policy inside `CREATE TABLE` (dbt-snowflake `row_access_policy`), so a rebuilt mart is never readable without it. `dim_customers` is incremental, so its PII tags stay on between builds.
+- **Dashboard queries with the viewer's rights.** Restricted caller's rights (container runtime) instead of owner's rights plus filtering in the app: the security boundary stays in the policies, not in Python code. Python packages come from Snowflake's shared PyPI repository, because trial accounts cannot use external access integrations.
 - **Cost guardrails.** XSMALL warehouses with 60-second auto-suspend, statement timeouts, and one monthly resource monitor (20 credits).
 
 ## Repository layout
@@ -124,13 +143,14 @@ This removes every object the repository created: users, databases, warehouses, 
 setup/           numbered, idempotent SQL, run in order by scripts/install.sh
 generator/       source-file simulator (Snowflake Python procedure) and its unit tests
 dbt/             dbt project: seeds, staging, core, marts, tests
-scripts/         install.sh, teardown.sh
+dashboard/       Streamlit app: pages, project definition (snowflake.yml), Python packages
+scripts/         install.sh, deploy_dashboard.sh, teardown.sh
 tests/sql/       checks run after installation
-docs/            roles and access model
+docs/            roles and access model, security demo
 .github/         CI: sqlfluff, ruff, shellcheck, pytest, dbt parse
 ```
 
-Run the local checks with `pip install sqlfluff ruff pytest "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"`, then `sqlfluff lint setup tests`, `ruff check generator`, `pytest` and `dbt parse --project-dir dbt --profiles-dir dbt`.
+Run the local checks with `pip install sqlfluff ruff pytest "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"`, then `sqlfluff lint setup tests`, `ruff check generator dashboard`, `pytest` and `dbt parse --project-dir dbt --profiles-dir dbt`.
 
 ## License
 
