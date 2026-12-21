@@ -1,11 +1,15 @@
 -- =============================================================================
 -- tests/sql/phase5_checks.sql
--- Checks the operations layer: the monitor role, its privileges, and the
--- access roles of SOLENNE_ADMIN.MONITORING.
+-- Checks the operations layer: the monitor role, its privileges, the access
+-- roles of SOLENNE_ADMIN.MONITORING, and the cost and usage views.
 --
 -- Run as: the installer (ACCOUNTADMIN), after scripts/install.sh:
 --   snow sql -c <connection> -f tests/sql/phase5_checks.sql
 -- Read only: SHOW and SELECT.
+--
+-- M09-M11 read SNOWFLAKE.ACCOUNT_USAGE through the views, which lags by up
+-- to 8 hours, and need the daily tasks to have run: on a fresh install they
+-- FAIL until the day after. Run the file again then.
 --
 -- Output: the LAST result is a table with one line per check and a
 -- PASS/FAIL column.
@@ -66,6 +70,44 @@ SET m06 = (
     WHERE "granted_to" = 'ROLE'
 );
 
+-- --- Cost and usage views (13_monitoring.sql) ----------------------------------------------
+SHOW VIEWS IN SCHEMA solenne_admin.monitoring;
+SET qid = LAST_QUERY_ID();
+SET m07 = (
+    SELECT LISTAGG("name" || ':' || "owner", ',') WITHIN GROUP (ORDER BY "name")
+    FROM TABLE(RESULT_SCAN($qid))
+);
+
+SHOW GRANTS TO DATABASE ROLE solenne_admin.ar_monitoring_r;  -- noqa: CP02
+SET qid = LAST_QUERY_ID();
+SET m08 = (
+    SELECT COUNT_IF("privilege" = 'SELECT' AND "granted_on" = 'VIEW')
+    FROM TABLE(RESULT_SCAN($qid))
+);
+
+-- What the views find for the last days (Paris dates). Serverless alerts
+-- join DAILY_CREDITS once the alerts exist; the dashboard joins QUERY_CREDITS
+-- once it tags its queries.
+SET today_paris = CONVERT_TIMEZONE('Europe/Paris', CURRENT_TIMESTAMP())::DATE;
+
+SET m09 = (
+    SELECT LISTAGG(DISTINCT source, ',') WITHIN GROUP (ORDER BY source)
+    FROM solenne_admin.monitoring.daily_credits
+    WHERE usage_date >= DATEADD('day', -7, $today_paris) AND credits > 0
+);
+
+SET m10 = (
+    SELECT LISTAGG(DISTINCT workload, ',') WITHIN GROUP (ORDER BY workload)
+    FROM solenne_admin.monitoring.query_credits
+    WHERE usage_date >= DATEADD('day', -7, $today_paris) AND workload <> 'other'
+);
+
+SET m11 = (
+    SELECT LISTAGG(DISTINCT task_name, ',') WITHIN GROUP (ORDER BY task_name)
+    FROM solenne_admin.monitoring.task_runs
+    WHERE run_date >= DATEADD('day', -2, $today_paris) AND state = 'SUCCEEDED'
+);
+
 -- --- Result ------------------------------------------------------------------------------
 SELECT
     check_name,
@@ -87,6 +129,19 @@ FROM (
         ('M03 monitor role: SELECT grants and data access roles', '0', $m03::VARCHAR),
         ('M04 AR_MONITORING_RW: schema privileges', 'CREATE ALERT,CREATE TABLE,CREATE VIEW', COALESCE($m04, '')),
         ('M05 MONITORING future grants', 'SELECT TABLE,SELECT VIEW', COALESCE($m05, '')),
-        ('M06 AR_MONITORING_RW granted to', 'SOLENNE_MONITOR', COALESCE($m06, ''))
+        ('M06 AR_MONITORING_RW granted to', 'SOLENNE_MONITOR', COALESCE($m06, '')),
+        (
+            'M07 views and their owner',
+            'DAILY_CREDITS:SOLENNE_MONITOR,QUERY_CREDITS:SOLENNE_MONITOR,TASK_RUNS:SOLENNE_MONITOR',
+            COALESCE($m07, '')
+        ),
+        ('M08 AR_MONITORING_R: SELECT on the views', '3', $m08::VARCHAR),
+        ('M09 DAILY_CREDITS: sources, last 7 days', 'compute pool,warehouse', COALESCE($m09, '')),
+        ('M10 QUERY_CREDITS: tagged workloads, last 7 days', 'dbt', COALESCE($m10, '')),
+        (
+            'M11 TASK_RUNS: tasks that succeeded, last 2 days',
+            'DAILY_GENERATE_FILES,DAILY_LOAD_RAW,DBT_BUILD,DBT_SOURCE_FRESHNESS,DBT_TRIGGER',
+            COALESCE($m11, '')
+        )
 )
 ORDER BY check_name;
