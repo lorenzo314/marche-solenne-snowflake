@@ -18,6 +18,8 @@ st.sidebar.caption(f"Signed in as **{who.at[0, 'USER_NAME']}** · role {who.at[0
 page = st.navigation(
     [
         st.Page("views/overview.py", title="Sales overview", icon=":material/monitoring:", default=True),
+        st.Page("views/store.py", title="Store detail", icon=":material/store:"),
+        st.Page("views/categories.py", title="Categories", icon=":material/category:"),
     ]
 )
 page.run()

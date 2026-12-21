@@ -20,3 +20,5 @@ entities:
       - common.py
       - pyproject.toml
       - views/overview.py
+      - views/store.py
+      - views/categories.py
