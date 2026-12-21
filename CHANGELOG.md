@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - `scripts/deploy_dashboard.sh`: deploys the app and attaches the PyPI repository again (a redeploy drops it). `install.sh` runs it last.
 
 ### Fixed
+- `phase4_checks.sql`: select a warehouse first (`RESULT_SCAN` failed with 000606 when the installer's session had none).
 - `.gitignore`: `dashboard/output/`, the bundle the Snowflake CLI builds on every dashboard deploy.
 - `12_dashboard.sql`: Python packages come from Snowflake's shared PyPI repository instead of an external access integration, which trial accounts refuse (error 509009).
 

@@ -21,6 +21,7 @@
 -- =============================================================================
 
 USE ROLE solenne_platform_admin;
+USE WAREHOUSE solenne_bi_wh;  -- RESULT_SCAN needs a running warehouse
 USE SECONDARY ROLES NONE;
 
 -- --- The app ------------------------------------------------------------------------
