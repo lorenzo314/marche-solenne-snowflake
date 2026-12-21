@@ -1,11 +1,14 @@
 -- =============================================================================
 -- tests/sql/phase5_checks.sql
 -- Checks the operations layer: the monitor role, its privileges, the access
--- roles of SOLENNE_ADMIN.MONITORING, and the cost and usage views.
+-- roles of SOLENNE_ADMIN.MONITORING, the cost and usage views, and the
+-- alerts.
 --
 -- Run as: the installer (ACCOUNTADMIN), after scripts/install.sh:
 --   snow sql -c <connection> -f tests/sql/phase5_checks.sql
--- Read only: SHOW and SELECT.
+-- Runs each alert once (EXECUTE ALERT), as a fire drill would. An alert
+-- writes to MONITORING.ALERT_LOG only if it fires; on a healthy platform,
+-- after the 06:00 load, neither does. Everything else is SHOW and SELECT.
 --
 -- M09-M11 read SNOWFLAKE.ACCOUNT_USAGE through the views, which lags by up
 -- to 8 hours, and need the daily tasks to have run: on a fresh install they
@@ -86,14 +89,15 @@ SET m08 = (
 );
 
 -- What the views find for the last days (Paris dates). Serverless alerts
--- join DAILY_CREDITS once the alerts exist; the dashboard joins QUERY_CREDITS
--- once it tags its queries.
+-- are left out of M09: their credits are tiny and appear in ACCOUNT_USAGE up
+-- to 3 hours after their first run. The dashboard joins QUERY_CREDITS once
+-- it tags its queries.
 SET today_paris = CONVERT_TIMEZONE('Europe/Paris', CURRENT_TIMESTAMP())::DATE;
 
 SET m09 = (
     SELECT LISTAGG(DISTINCT source, ',') WITHIN GROUP (ORDER BY source)
     FROM solenne_admin.monitoring.daily_credits
-    WHERE usage_date >= DATEADD('day', -7, $today_paris) AND credits > 0
+    WHERE usage_date >= DATEADD('day', -7, $today_paris) AND credits > 0 AND source <> 'serverless alert'
 );
 
 SET m10 = (
@@ -106,6 +110,41 @@ SET m11 = (
     SELECT LISTAGG(DISTINCT task_name, ',') WITHIN GROUP (ORDER BY task_name)
     FROM solenne_admin.monitoring.task_runs
     WHERE run_date >= DATEADD('day', -2, $today_paris) AND state = 'SUCCEEDED'
+);
+
+-- --- Alerts --------------------------------------------------------------------------------
+SHOW ALERTS IN SCHEMA solenne_admin.monitoring;
+SET qid = LAST_QUERY_ID();
+-- "warehouse" is empty for a serverless alert.
+SET m12 = (
+    SELECT LISTAGG(
+        "name" || ':' || "owner" || ':' || "state" || ':' || COALESCE(NULLIF("warehouse", ''), 'serverless'),
+        ','
+    ) WITHIN GROUP (ORDER BY "name")
+    FROM TABLE(RESULT_SCAN($qid))
+);
+
+SHOW TABLES LIKE 'ALERT_LOG' IN SCHEMA solenne_admin.monitoring;
+SET qid = LAST_QUERY_ID();
+SET m13 = (SELECT LISTAGG("owner", ',') FROM TABLE(RESULT_SCAN($qid)));
+
+-- Fire drill: run both alerts now. EXECUTE ALERT returns at once and the run
+-- happens in the background; wait for it, then read the alert history
+-- (no latency, unlike ACCOUNT_USAGE). If M14 shows EXECUTING, run the file
+-- again.
+SET drill_started_at = CURRENT_TIMESTAMP();
+EXECUTE ALERT solenne_admin.monitoring.no_load_today;
+EXECUTE ALERT solenne_admin.monitoring.task_failed;
+SELECT SYSTEM$WAIT(20);
+
+SET m14 = (
+    SELECT LISTAGG(name || ':' || state, ',') WITHIN GROUP (ORDER BY name)
+    FROM TABLE(solenne_admin.information_schema.alert_history(
+        scheduled_time_range_start => DATEADD('minute', -1, $drill_started_at::TIMESTAMP_LTZ),
+        scheduled_time_range_end => CURRENT_TIMESTAMP()
+    ))
+    WHERE database_name = 'SOLENNE_ADMIN'
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY name ORDER BY scheduled_time DESC) = 1
 );
 
 -- --- Result ------------------------------------------------------------------------------
@@ -142,6 +181,17 @@ FROM (
             'M11 TASK_RUNS: tasks that succeeded, last 2 days',
             'DAILY_GENERATE_FILES,DAILY_LOAD_RAW,DBT_BUILD,DBT_SOURCE_FRESHNESS,DBT_TRIGGER',
             COALESCE($m11, '')
+        ),
+        (
+            'M12 alerts: owner, state, compute',
+            'NO_LOAD_TODAY:SOLENNE_MONITOR:started:serverless,TASK_FAILED:SOLENNE_MONITOR:started:serverless',
+            COALESCE($m12, '')
+        ),
+        ('M13 ALERT_LOG owner', 'SOLENNE_MONITOR', COALESCE($m13, '')),
+        (
+            'M14 fire drill on a healthy platform',
+            'NO_LOAD_TODAY:CONDITION_FALSE,TASK_FAILED:CONDITION_FALSE',
+            COALESCE($m14, '')
         )
 )
 ORDER BY check_name;

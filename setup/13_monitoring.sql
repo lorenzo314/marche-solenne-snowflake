@@ -1,6 +1,7 @@
 -- =============================================================================
 -- 13_monitoring.sql
--- Cost and usage views in SOLENNE_ADMIN.MONITORING, owned by SOLENNE_MONITOR.
+-- Cost and usage views and alerts in SOLENNE_ADMIN.MONITORING, all owned by
+-- SOLENNE_MONITOR.
 --
 --   DAILY_CREDITS   credits per day (Paris) and object: the four warehouses,
 --                   the dashboard compute pool, serverless alerts
@@ -8,10 +9,14 @@
 --                   and query tag: dbt (query_tag solenne_dbt), the dashboard
 --   TASK_RUNS       every run of the pipeline tasks: state, duration, error,
 --                   return value
+--   NO_LOAD_TODAY   alert, 07:30 Paris: no RAW load added rows today
+--   TASK_FAILED     alert, 07:30 Paris: a pipeline task failed
+--   ALERT_LOG       one row each time an alert fires
 --
 -- Run as: ACCOUNTADMIN (switches to SOLENNE_MONITOR).
--- Idempotent: the views are replaced; the future grants of 04_grants.sql give
--- AR_MONITORING_R SELECT on them again each time.
+-- Idempotent: the views are replaced (the future grants of 04_grants.sql
+-- give AR_MONITORING_R SELECT on them again each time); see below for the
+-- alerts and their log.
 --
 -- Source: SNOWFLAKE.ACCOUNT_USAGE, readable by SOLENNE_MONITOR through the
 -- SNOWFLAKE database role USAGE_VIEWER (01_roles.sql). A view runs with the
@@ -162,3 +167,121 @@ SELECT
 FROM runs;
 
 SHOW VIEWS IN SCHEMA solenne_admin.monitoring;
+
+
+-- #############################################################################
+-- Alerts
+-- #############################################################################
+--   NO_LOAD_TODAY  07:30 Paris: no RAW load that added rows today
+--   TASK_FAILED    07:30 Paris: a pipeline task failed since the last check
+--
+-- An alert checks a condition on a schedule and runs its action when the
+-- condition returns at least one row. Here the action writes to ALERT_LOG:
+-- a trial account has no email integration. In production the action would
+-- also call SYSTEM$SEND_SNOWFLAKE_NOTIFICATION.
+--
+-- Serverless: no WAREHOUSE. Snowflake sizes the compute; the credits show in
+-- DAILY_CREDITS (source 'serverless alert'), not under the resource monitor.
+-- Owner: SOLENNE_MONITOR. An alert runs with its owner's privileges: it can
+-- read the run logs and the usage views, nothing else.
+-- The condition and action use the alert functions of the SNOWFLAKE.ALERT
+-- schema, which need the database role SNOWFLAKE.ALERT_VIEWER (01_roles.sql):
+--   SCHEDULED_TIME()                  when this run was scheduled
+--   LAST_SUCCESSFUL_SCHEDULED_TIME()  when the last successful run was
+--   GET_CONDITION_QUERY_UUID()        the condition's query, for RESULT_SCAN
+--
+-- Idempotent: each alert is suspended, brought to the definition below with
+-- CREATE OR ALTER (which cannot change the state), then resumed. ALERT_LOG
+-- keeps its rows (IF NOT EXISTS + ALTER).
+-- To stop the alerts: ALTER ALERT solenne_admin.monitoring.<name> SUSPEND;
+-- To run one now:     EXECUTE ALERT solenne_admin.monitoring.<name>;
+-- #############################################################################
+
+CREATE TABLE IF NOT EXISTS solenne_admin.monitoring.alert_log (
+    logged_at TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP() COMMENT 'When the alert action ran',
+    alert_name VARCHAR NOT NULL COMMENT 'Alert that fired',
+    message VARCHAR NOT NULL COMMENT 'What is wrong, in one line',
+    details VARIANT COMMENT 'The row of the alert condition that caused it'
+)
+COMMENT = 'Marché Solenne: one row each time an alert fires (one per failed task run for TASK_FAILED).';
+
+ALTER TABLE solenne_admin.monitoring.alert_log SET
+    COMMENT = 'Marché Solenne: one row each time an alert fires (one per failed task run for TASK_FAILED).';
+
+ALTER ALERT IF EXISTS solenne_admin.monitoring.no_load_today SUSPEND;
+ALTER ALERT IF EXISTS solenne_admin.monitoring.task_failed SUSPEND;
+
+-- -----------------------------------------------------------------------------
+-- NO_LOAD_TODAY: watches the result of the morning load, not the tasks, so it
+-- fires whatever the cause: task suspended or failed, warehouse stopped by
+-- the resource monitor, generator producing no file.
+-- LOAD_RAW_FILES logs every run, also when no new file arrived (0 rows): a
+-- load counts only if it added rows. "Today" is the Paris date of the
+-- scheduled time, computed explicitly so that it does not depend on the
+-- time zone of the alert's session.
+-- The aggregate without GROUP BY always returns one row (also on an empty
+-- log); HAVING keeps it only when nothing was loaded today.
+-- -----------------------------------------------------------------------------
+CREATE OR ALTER ALERT solenne_admin.monitoring.no_load_today
+    SCHEDULE = 'USING CRON 30 7 * * * Europe/Paris'
+    COMMENT = 'Marché Solenne: 07:30 Paris, no RAW load added rows today (the daily load runs at 06:00)'
+    IF (EXISTS (
+        SELECT
+            MAX(run_finished_at) AS last_run_at,
+            MAX(IFF(total_rows > 0, run_finished_at, NULL)) AS last_load_with_rows_at
+        FROM solenne_admin.ops.raw_load_log
+        HAVING COALESCE(
+            CONVERT_TIMEZONE('Europe/Paris', MAX(IFF(total_rows > 0, run_finished_at, NULL)))::DATE,
+            '1900-01-01'::DATE
+        ) < CONVERT_TIMEZONE('Europe/Paris', SNOWFLAKE.ALERT.SCHEDULED_TIME())::DATE
+    ))
+    THEN
+        INSERT INTO solenne_admin.monitoring.alert_log (alert_name, message, details)
+        SELECT
+            'NO_LOAD_TODAY',
+            'No RAW load added rows today. Last load with rows: '
+            || COALESCE(TO_VARCHAR(last_load_with_rows_at, 'YYYY-MM-DD HH24:MI TZH:TZM'), 'never'),
+            OBJECT_CONSTRUCT(*)
+        FROM TABLE(RESULT_SCAN(SNOWFLAKE.ALERT.GET_CONDITION_QUERY_UUID()));
+
+-- -----------------------------------------------------------------------------
+-- TASK_FAILED: failed runs of the pipeline tasks, from MONITORING.TASK_RUNS.
+-- Each run of the alert looks at a window that starts where the previous
+-- successful run stopped, so a failure is reported once. The window ends one
+-- hour before the scheduled time: TASK_HISTORY can be 45 minutes late, and
+-- a failure must already be visible when its window is checked, or it would
+-- fall between two windows. First run: the last 24 hours.
+-- -----------------------------------------------------------------------------
+CREATE OR ALTER ALERT solenne_admin.monitoring.task_failed
+    SCHEDULE = 'USING CRON 30 7 * * * Europe/Paris'
+    COMMENT = 'Marché Solenne: 07:30 Paris, a pipeline task failed since the last check'
+    IF (EXISTS (
+        SELECT
+            task_name,
+            scheduled_time,
+            completed_time,
+            error_code,
+            error_message
+        FROM solenne_admin.monitoring.task_runs
+        WHERE state = 'FAILED'
+            AND completed_time >= DATEADD(
+                'hour', -1,
+                COALESCE(
+                    SNOWFLAKE.ALERT.LAST_SUCCESSFUL_SCHEDULED_TIME(),
+                    DATEADD('day', -1, SNOWFLAKE.ALERT.SCHEDULED_TIME())
+                )
+            )
+            AND completed_time < DATEADD('hour', -1, SNOWFLAKE.ALERT.SCHEDULED_TIME())
+    ))
+    THEN
+        INSERT INTO solenne_admin.monitoring.alert_log (alert_name, message, details)
+        SELECT
+            'TASK_FAILED',
+            'Task ' || task_name || ' failed: ' || COALESCE(error_message, '(no message)'),
+            OBJECT_CONSTRUCT(*)
+        FROM TABLE(RESULT_SCAN(SNOWFLAKE.ALERT.GET_CONDITION_QUERY_UUID()));
+
+ALTER ALERT solenne_admin.monitoring.no_load_today RESUME;
+ALTER ALERT solenne_admin.monitoring.task_failed RESUME;
+
+SHOW ALERTS IN SCHEMA solenne_admin.monitoring;

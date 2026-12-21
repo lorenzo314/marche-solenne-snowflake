@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - Functional role `SOLENNE_MONITOR` (granted to the platform admin): will own the alerts and the cost and usage views. `EXECUTE ALERT`, `EXECUTE MANAGED ALERT`, and the `SNOWFLAKE` database roles `USAGE_VIEWER` and `ALERT_VIEWER` instead of `IMPORTED PRIVILEGES`. Access roles `SOLENNE_ADMIN.AR_MONITORING_R` / `_RW`; the monitor also reads the run logs (`AR_OPS_R`). Teardown drops the role.
   - `tests/sql/phase5_checks.sql` (M01–M06): the monitor role's privileges and the `MONITORING` access roles.
   - `setup/13_monitoring.sql`, run by `install.sh`: views on `SNOWFLAKE.ACCOUNT_USAGE` in `SOLENNE_ADMIN.MONITORING`, owned by the monitor: `DAILY_CREDITS` (credits per Paris day of the warehouses, the dashboard compute pool and serverless alerts), `QUERY_CREDITS` (per day, warehouse, user and query tag: dbt, dashboard), `TASK_RUNS` (every pipeline task run). Checks M07–M11.
+  - Serverless alerts in `SOLENNE_ADMIN.MONITORING`, owned by the monitor, checked at 07:30 Paris: `NO_LOAD_TODAY` (no RAW load added rows today) and `TASK_FAILED` (a pipeline task failed since the last check). Both write to `MONITORING.ALERT_LOG` (no email on a trial account). Checks M12–M14, including a fire drill with `EXECUTE ALERT`.
 
 ### Changed
 - `phase1_checks.sql` C01, C02, C09: 8 functional roles, 4 access roles in `SOLENNE_ADMIN`; new C21: what the monitor role sees.
