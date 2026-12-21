@@ -15,7 +15,8 @@
 -- FAIL until the day after. Run the file again then.
 --
 -- Output: the LAST result is a table with one line per check and a
--- PASS/FAIL column.
+-- PASS/FAIL column. The alert TASK_FAILED puts "FAIL" in the SHOW output
+-- too: look for failed checks with  grep -E '\| FAIL +\|'
 -- =============================================================================
 
 USE ROLE solenne_platform_admin;
@@ -137,14 +138,21 @@ EXECUTE ALERT solenne_admin.monitoring.no_load_today;
 EXECUTE ALERT solenne_admin.monitoring.task_failed;
 SELECT SYSTEM$WAIT(20);
 
+-- Latest run of each alert first (subquery), then the list: QUALIFY is
+-- applied after aggregation, so it cannot sit next to LISTAGG (000979).
 SET m14 = (
     SELECT LISTAGG(name || ':' || state, ',') WITHIN GROUP (ORDER BY name)
-    FROM TABLE(solenne_admin.information_schema.alert_history(
-        scheduled_time_range_start => DATEADD('minute', -1, $drill_started_at::TIMESTAMP_LTZ),
-        scheduled_time_range_end => CURRENT_TIMESTAMP()
-    ))
-    WHERE database_name = 'SOLENNE_ADMIN'
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY name ORDER BY scheduled_time DESC) = 1
+    FROM (
+        SELECT
+            name,
+            state
+        FROM TABLE(solenne_admin.information_schema.alert_history(
+            scheduled_time_range_start => DATEADD('minute', -1, $drill_started_at::TIMESTAMP_LTZ),
+            scheduled_time_range_end => CURRENT_TIMESTAMP()
+        ))
+        WHERE database_name = 'SOLENNE_ADMIN'
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY name ORDER BY scheduled_time DESC) = 1
+    )
 );
 
 -- --- Result ------------------------------------------------------------------------------
