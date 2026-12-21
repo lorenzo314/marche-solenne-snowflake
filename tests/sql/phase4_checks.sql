@@ -37,13 +37,14 @@ SET s01 = (
 );
 -- Attached by scripts/deploy_dashboard.sh. Shown by SHOW STREAMLITS
 -- (column artifact_repositories), not by DESCRIBE STREAMLIT.
+-- (OBJECT_CONSTRUCT(*) is allowed in a SELECT list only: hence the subquery.)
 SET s03 = (
     SELECT IFF(
-        CONTAINS(UPPER(OBJECT_CONSTRUCT(*):"artifact_repositories"::VARCHAR), 'PYPI_SHARED_REPOSITORY'),
+        CONTAINS(UPPER(app:"artifact_repositories"::VARCHAR), 'PYPI_SHARED_REPOSITORY'),
         'true', 'false'
     )
-    FROM TABLE(RESULT_SCAN($qid))
-    WHERE OBJECT_CONSTRUCT(*):"name"::VARCHAR = 'SOLENNE_DASHBOARD'
+    FROM (SELECT OBJECT_CONSTRUCT(*) AS app FROM TABLE(RESULT_SCAN($qid)))
+    WHERE app:"name"::VARCHAR = 'SOLENNE_DASHBOARD'
 );
 
 DESCRIBE STREAMLIT solenne_apps.dashboards.solenne_dashboard;
