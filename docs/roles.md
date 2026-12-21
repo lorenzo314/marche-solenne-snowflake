@@ -5,7 +5,7 @@ The platform uses two layers of roles, as Snowflake recommends:
 - **Functional roles** (account roles) describe *who* someone is: a loader, an analyst, a regional manager. Users get functional roles only.
 - **Access roles** (database roles) describe *what* can be done on one schema: read (`_R`) or read-write (`_RW`). Functional roles get access roles.
 
-Access roles are database roles, so they live inside their database and are dropped with it. The account keeps only the seven functional roles.
+Access roles are database roles, so they live inside their database and are dropped with it. The account keeps only the eight functional roles.
 
 ## Functional roles
 
@@ -17,6 +17,7 @@ graph BT
     RM[SOLENNE_REGION_MANAGER] --> PA
     DS[SOLENNE_DATA_SCIENTIST] --> PA
     DO[SOLENNE_DASHBOARD_OWNER] --> PA
+    MON[SOLENNE_MONITOR] --> PA
     PA --> SYSADMIN
     SYSADMIN --> ACCOUNTADMIN
 ```
@@ -30,8 +31,9 @@ graph BT
 | `SOLENNE_REGION_MANAGER` | `DEMO_MANAGER_LYON`, `DEMO_MANAGER_PACA` | Sales dashboard and `MARTS`, only for the regions mapped to the user. |
 | `SOLENNE_DATA_SCIENTIST` | `DEMO_DATA_SCIENTIST` | Reads `CORE` and `MARTS` with clear personal data, trains models in `SOLENNE_APPS.ML`. |
 | `SOLENNE_DASHBOARD_OWNER` | Dashboard deployment | Owns the Streamlit apps in `SOLENNE_APPS.DASHBOARDS`. Reads no data itself: the app queries the marts with the viewer's privileges (restricted caller's rights, `setup/12_dashboard.sql`). |
+| `SOLENNE_MONITOR` | Alerts | Owns the alerts, the alert log and the cost and usage views in `SOLENNE_ADMIN.MONITORING`. Reads the pipeline run logs in `OPS` and the account's usage history (`SNOWFLAKE.USAGE_VIEWER`); no access to `RAW` or `ANALYTICS`. |
 
-Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the dbt project, its models and tasks, which `SOLENNE_TRANSFORMER` owns, and the ingestion procedures, tasks and load log, which `SOLENNE_LOADER` owns. A task runs with its owner's privileges, so each automated job gets only what it needs. Account privileges: `EXECUTE TASK` for the loader and the transformer; `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the platform admin (dashboard).
+Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the dbt project, its models and tasks, which `SOLENNE_TRANSFORMER` owns, the ingestion procedures, tasks and load log, which `SOLENNE_LOADER` owns, and the alerts and cost views, which `SOLENNE_MONITOR` owns. A task or an alert runs with its owner's privileges, so each automated job gets only what it needs. Account privileges: `EXECUTE TASK` for the loader and the transformer; `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the platform admin (dashboard); `EXECUTE ALERT` and `EXECUTE MANAGED ALERT` (serverless alerts) for the monitor, which also gets the `SNOWFLAKE` database roles `USAGE_VIEWER` (usage history in `ACCOUNT_USAGE`) and `ALERT_VIEWER` (alert schedule functions) instead of `IMPORTED PRIVILEGES` on the whole `SNOWFLAKE` database.
 
 ## Access roles
 
@@ -43,6 +45,7 @@ Roles are created and owned by `USERADMIN`. Objects are created and owned by `SO
 | `SOLENNE_APPS` | `AR_DASHBOARDS_R` / `_RW` | USAGE on Streamlit apps / + CREATE STREAMLIT, CREATE STAGE |
 | | `AR_ML_R` / `_RW` | SELECT / + CREATE TABLE, VIEW, ML forecast and anomaly detection models |
 | `SOLENNE_ADMIN` | `AR_OPS_R` / `_RW` | SELECT on the run logs in `OPS` / + CREATE PROCEDURE, TASK, TABLE, STREAM, DBT PROJECT in `OPS`, READ on the code stage |
+| | `AR_MONITORING_R` / `_RW` | SELECT on the alert log and views in `MONITORING` / + CREATE ALERT, TABLE, VIEW |
 
 Each `_RW` role includes its `_R` role. Every privilege is granted on existing objects (`ALL`) and on objects created later (`FUTURE`).
 
@@ -54,6 +57,7 @@ Each `_RW` role includes its `_R` role. Every privilege is granted on existing o
 | REGION_MANAGER | | MARTS_R | DASHBOARDS_R |
 | DATA_SCIENTIST | | CORE_R, MARTS_R | DASHBOARDS_R, ML_RW |
 | DASHBOARD_OWNER | | | DASHBOARDS_RW |
+| MONITOR | | | (ADMIN: MONITORING_RW, OPS_R) |
 
 ## Managed access schemas
 

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Phase 5, operations:
+  - Functional role `SOLENNE_MONITOR` (granted to the platform admin): will own the alerts and the cost and usage views. `EXECUTE ALERT`, `EXECUTE MANAGED ALERT`, and the `SNOWFLAKE` database roles `USAGE_VIEWER` and `ALERT_VIEWER` instead of `IMPORTED PRIVILEGES`. Access roles `SOLENNE_ADMIN.AR_MONITORING_R` / `_RW`; the monitor also reads the run logs (`AR_OPS_R`). Teardown drops the role.
+  - `tests/sql/phase5_checks.sql` (M01–M06): the monitor role's privileges and the `MONITORING` access roles.
+
+### Changed
+- `phase1_checks.sql` C01, C02, C09: 8 functional roles, 4 access roles in `SOLENNE_ADMIN`; new C21: what the monitor role sees.
+
 ## [0.4.0-phase4] - 2026-12-21
 
 ### Added

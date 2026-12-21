@@ -22,6 +22,7 @@
 --   REGION_MANAGER  ANALYTICS: MARTS_R           APPS: DASHBOARDS_R
 --   DATA_SCIENTIST  ANALYTICS: CORE_R, MARTS_R   APPS: DASHBOARDS_R, ML_RW
 --   DASHBOARD_OWNER APPS: DASHBOARDS_RW (no data access role: see 12_dashboard.sql)
+--   MONITOR         ADMIN: MONITORING_RW, OPS_R
 -- =============================================================================
 
 USE ROLE solenne_platform_admin;
@@ -188,9 +189,10 @@ GRANT CREATE SNOWFLAKE.ML.ANOMALY_DETECTION ON SCHEMA solenne_apps.ml TO DATABAS
 
 -- #############################################################################
 -- SOLENNE_ADMIN
--- GOVERNANCE and MONITORING stay with the platform admin role. OPS holds the
--- pipeline: workload roles create and own their procedures and tasks there,
--- so each task runs with the smallest set of privileges.
+-- GOVERNANCE stays with the platform admin role. OPS holds the pipeline:
+-- workload roles create and own their procedures and tasks there, so each
+-- task runs with the smallest set of privileges. MONITORING follows the same
+-- idea: SOLENNE_MONITOR creates and owns the alerts that run there.
 -- #############################################################################
 
 -- --- OPS: pipeline procedures, tasks, run logs and the dbt project ----------
@@ -212,6 +214,26 @@ GRANT CREATE PROCEDURE, CREATE TASK, CREATE TABLE, CREATE STREAM, CREATE DBT PRO
 -- Procedure code (Python files) is uploaded to a stage in OPS (08_ingestion.sql).
 GRANT READ ON ALL STAGES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
 GRANT READ ON FUTURE STAGES IN SCHEMA solenne_admin.ops TO DATABASE ROLE solenne_admin.ar_ops_rw;
+
+-- --- MONITORING: alerts, alert log, cost and usage views --------------------
+-- _R reads the alert log and the views. _RW creates them; the views read
+-- SNOWFLAKE.ACCOUNT_USAGE with the privileges of their owner (SOLENNE_MONITOR,
+-- 01_roles.sql), so a reader needs no access to the SNOWFLAKE database.
+CREATE OR ALTER DATABASE ROLE solenne_admin.ar_monitoring_r
+    COMMENT = 'Read the alert log and the cost and usage views in SOLENNE_ADMIN.MONITORING';
+CREATE OR ALTER DATABASE ROLE solenne_admin.ar_monitoring_rw
+    COMMENT = 'Create alerts, tables and views in SOLENNE_ADMIN.MONITORING';
+GRANT DATABASE ROLE solenne_admin.ar_monitoring_r TO DATABASE ROLE solenne_admin.ar_monitoring_rw;
+
+GRANT USAGE ON DATABASE solenne_admin TO DATABASE ROLE solenne_admin.ar_monitoring_r;
+GRANT USAGE ON SCHEMA solenne_admin.monitoring TO DATABASE ROLE solenne_admin.ar_monitoring_r;
+GRANT SELECT ON ALL TABLES IN SCHEMA solenne_admin.monitoring TO DATABASE ROLE solenne_admin.ar_monitoring_r;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA solenne_admin.monitoring TO DATABASE ROLE solenne_admin.ar_monitoring_r;
+GRANT SELECT ON ALL VIEWS IN SCHEMA solenne_admin.monitoring TO DATABASE ROLE solenne_admin.ar_monitoring_r;
+GRANT SELECT ON FUTURE VIEWS IN SCHEMA solenne_admin.monitoring TO DATABASE ROLE solenne_admin.ar_monitoring_r;
+
+GRANT CREATE ALERT, CREATE TABLE, CREATE VIEW ON SCHEMA solenne_admin.monitoring
+    TO DATABASE ROLE solenne_admin.ar_monitoring_rw;
 
 
 -- #############################################################################
@@ -256,3 +278,9 @@ GRANT DATABASE ROLE solenne_apps.ar_ml_rw TO ROLE solenne_data_scientist;
 -- app reads the marts with the viewer's privileges (caller grants in
 -- 12_dashboard.sql), so it can never show more than the viewer may see.
 GRANT DATABASE ROLE solenne_apps.ar_dashboards_rw TO ROLE solenne_dashboard_owner;
+
+-- MONITOR: owns what runs in MONITORING; reads the pipeline run logs in OPS
+-- (an alert checks that today's RAW load happened). No access to the data
+-- itself: the alerts watch the pipeline, not the sales.
+GRANT DATABASE ROLE solenne_admin.ar_monitoring_rw TO ROLE solenne_monitor;
+GRANT DATABASE ROLE solenne_admin.ar_ops_r TO ROLE solenne_monitor;

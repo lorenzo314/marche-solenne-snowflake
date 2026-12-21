@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 01_roles.sql
 -- Functional (account) roles, their hierarchy, and the account-level
--- privileges the platform admin role needs.
+-- privileges the platform roles need.
 --
 -- Run as: ACCOUNTADMIN. Idempotent: CREATE OR ALTER ROLE, GRANT is a no-op
 -- when the grant already exists.
@@ -20,8 +20,10 @@
 --               ├─ SOLENNE_ANALYST          reads CORE + MARTS, PII masked
 --               ├─ SOLENNE_REGION_MANAGER   dashboard + MARTS, own region only
 --               ├─ SOLENNE_DATA_SCIENTIST   reads CORE, writes SOLENNE_APPS.ML
---               └─ SOLENNE_DASHBOARD_OWNER  owns the Streamlit app; reads no data
---                                           itself (caller's rights, 12_dashboard.sql)
+--               ├─ SOLENNE_DASHBOARD_OWNER  owns the Streamlit app; reads no data
+--               │                           itself (caller's rights, 12_dashboard.sql)
+--               └─ SOLENNE_MONITOR          owns the alerts and cost views in
+--                                           SOLENNE_ADMIN.MONITORING
 -- =============================================================================
 
 -- USERADMIN creates and owns roles (Snowflake's recommended split:
@@ -49,6 +51,9 @@ CREATE OR ALTER ROLE solenne_data_scientist
 CREATE OR ALTER ROLE solenne_dashboard_owner
     COMMENT = 'Marché Solenne: owns the Streamlit dashboard. No data access of its own: the app queries with the viewer''s rights.';
 
+CREATE OR ALTER ROLE solenne_monitor
+    COMMENT = 'Marché Solenne: platform monitoring. Owns the alerts and the cost and usage views in SOLENNE_ADMIN.MONITORING.';
+
 -- Hierarchy: every functional role rolls up to the platform admin role,
 -- which rolls up to SYSADMIN, so system administrators keep control of
 -- everything the repository creates.
@@ -58,6 +63,7 @@ GRANT ROLE solenne_analyst TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_region_manager TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_data_scientist TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_dashboard_owner TO ROLE solenne_platform_admin;
+GRANT ROLE solenne_monitor TO ROLE solenne_platform_admin;
 GRANT ROLE solenne_platform_admin TO ROLE sysadmin;
 
 -- The installer uses SOLENNE_PLATFORM_ADMIN in the next scripts, so objects
@@ -92,4 +98,23 @@ GRANT EXECUTE TASK ON ACCOUNT TO ROLE solenne_transformer;
 GRANT CREATE COMPUTE POOL ON ACCOUNT TO ROLE solenne_platform_admin;
 GRANT MANAGE CALLER GRANTS ON ACCOUNT TO ROLE solenne_platform_admin;
 
--- Phase 5 adds EXECUTE ALERT when the alerts exist.
+-- Monitoring (13_monitoring.sql). Alerts run with the privileges of their
+-- owner role, like tasks, so they get a role of their own rather than the
+-- platform admin's: SOLENNE_MONITOR can read the run logs and the account's
+-- usage history, and nothing else.
+-- EXECUTE MANAGED ALERT: the alerts are serverless (no WAREHOUSE), so no
+-- warehouse is resumed for a check that takes a second.
+GRANT EXECUTE ALERT ON ACCOUNT TO ROLE solenne_monitor;
+GRANT EXECUTE MANAGED ALERT ON ACCOUNT TO ROLE solenne_monitor;
+
+-- SNOWFLAKE database roles instead of IMPORTED PRIVILEGES on the whole
+-- SNOWFLAKE database:
+--   USAGE_VIEWER  ACCOUNT_USAGE usage history: warehouse and compute pool
+--                 metering, query attribution, task and serverless alert
+--                 history. (Not QUERY_HISTORY: that needs GOVERNANCE_VIEWER,
+--                 which shows the text of every query in the account.)
+--   ALERT_VIEWER  SNOWFLAKE.ALERT.SCHEDULED_TIME() and
+--                 LAST_SUCCESSFUL_SCHEDULED_TIME(), used in alert conditions.
+-- Revoked with the role at teardown (dropping a role removes its grants).
+GRANT DATABASE ROLE snowflake.usage_viewer TO ROLE solenne_monitor;
+GRANT DATABASE ROLE snowflake.alert_viewer TO ROLE solenne_monitor;

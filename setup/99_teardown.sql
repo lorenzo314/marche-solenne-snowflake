@@ -44,14 +44,16 @@ DROP RESOURCE MONITOR IF EXISTS solenne_monthly_rm;
 
 -- 5. Functional roles. Dropping a role also removes its grants (including
 --    the grant of SOLENNE_PLATFORM_ADMIN to the installer and to SYSADMIN,
---    and the caller grants of the dashboard owner) and the account-level
---    privileges given in 01_roles.sql.
+--    the caller grants of the dashboard owner, and the SNOWFLAKE database
+--    roles of the monitor role) and the account-level privileges given in
+--    01_roles.sql.
 DROP ROLE IF EXISTS solenne_loader;
 DROP ROLE IF EXISTS solenne_transformer;
 DROP ROLE IF EXISTS solenne_analyst;
 DROP ROLE IF EXISTS solenne_region_manager;
 DROP ROLE IF EXISTS solenne_data_scientist;
 DROP ROLE IF EXISTS solenne_dashboard_owner;
+DROP ROLE IF EXISTS solenne_monitor;
 DROP ROLE IF EXISTS solenne_platform_admin;
 
 -- 6. Check: each query must return 0.
