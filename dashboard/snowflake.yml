@@ -22,3 +22,5 @@ entities:
       - views/overview.py
       - views/store.py
       - views/categories.py
+      - views/reviews.py
+      - views/customers.py

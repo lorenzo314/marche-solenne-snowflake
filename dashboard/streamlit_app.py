@@ -20,6 +20,8 @@ page = st.navigation(
         st.Page("views/overview.py", title="Sales overview", icon=":material/monitoring:", default=True),
         st.Page("views/store.py", title="Store detail", icon=":material/store:"),
         st.Page("views/categories.py", title="Categories", icon=":material/category:"),
+        st.Page("views/reviews.py", title="Reviews", icon=":material/reviews:"),
+        st.Page("views/customers.py", title="Customers", icon=":material/groups:"),
     ]
 )
 page.run()

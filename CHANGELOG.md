@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - Teardown drops the compute pool and the new role.
   - `dashboard/`: Streamlit app `SOLENNE_APPS.DASHBOARDS.SOLENNE_DASHBOARD` (container runtime, Streamlit 1.53.1 from Snowflake's shared PyPI repository). Every query runs as the viewer, on `SOLENNE_BI_WH`, and is cached per viewer. First page: sales overview (KPIs, monthly trend, sales by region, store ranking; region, format and period filters).
   - Dashboard pages "Store detail" (daily or weekly sales, days without sales, weekday profile) and "Categories" (monthly sales by category, seasonality heatmap by sub-category, private-label share of sales and units).
+  - Dashboard pages "Reviews" (average rating and negative share by month, stores with the most negative reviews) and "Customers" (RFM segments computed in Snowflake: only counts and averages reach the app; segments by age band).
   - `scripts/deploy_dashboard.sh`: deploys the app and attaches the PyPI repository again (a redeploy drops it). `install.sh` runs it last.
 
 ### Fixed
