@@ -14,6 +14,11 @@
 -- RAW). Why a stream on a log and not on the RAW tables: LOAD_RAW_FILES runs
 -- one COPY per table, and the log row is written only after the last one.
 --
+-- DBT_TRIGGER sets a return value (SYSTEM$SET_RETURN_VALUE): the loads it
+-- consumed, as JSON, in RETURN_VALUE of TASK_HISTORY and MONITORING.TASK_RUNS.
+-- The two dbt tasks run EXECUTE DBT PROJECT and have none; their results show
+-- on the project's page in Snowsight.
+--
 -- DBT_TRIGGER must consume the stream: Snowflake checks the stream again
 -- after each run and runs the task again while it has data. Consuming it
 -- first also means a failed dbt build is not retried in a loop; it waits for
@@ -57,12 +62,31 @@ CREATE OR ALTER TASK solenne_admin.ops.dbt_trigger
     COMMENT = 'Triggered by a new RAW load: consumes the stream, then the dbt build runs'
     WHEN SYSTEM$STREAM_HAS_DATA('solenne_admin.ops.raw_load_log_stream')
 AS
-    INSERT INTO solenne_admin.ops.dbt_trigger_log (load_count, last_load_finished_at, rows_loaded)
-    SELECT
-        COUNT(*) AS load_count,
-        MAX(run_finished_at) AS last_load_finished_at,
-        SUM(total_rows) AS rows_loaded
-    FROM solenne_admin.ops.raw_load_log_stream;
+    EXECUTE IMMEDIATE $$
+    DECLARE
+        return_value VARCHAR;
+    BEGIN
+        -- Consumes the stream (the INSERT commits).
+        INSERT INTO solenne_admin.ops.dbt_trigger_log (load_count, last_load_finished_at, rows_loaded)
+        SELECT
+            COUNT(*) AS load_count,
+            MAX(run_finished_at) AS last_load_finished_at,
+            SUM(total_rows) AS rows_loaded
+        FROM solenne_admin.ops.raw_load_log_stream;
+        -- The row just written: the latest one.
+        SELECT TO_JSON(OBJECT_CONSTRUCT(
+            'loads', load_count,
+            'rows_loaded', rows_loaded,
+            'last_load_finished_at', last_load_finished_at
+        ))
+        INTO :return_value
+        FROM solenne_admin.ops.dbt_trigger_log
+        ORDER BY triggered_at DESC
+        LIMIT 1;
+        CALL SYSTEM$SET_RETURN_VALUE(:return_value);
+        RETURN return_value;
+    END;
+    $$;
 
 -- EXECUTE DBT PROJECT needs a user-managed warehouse (no serverless task).
 -- dbt builds with the profile's role, SOLENNE_TRANSFORMER, the task owner.

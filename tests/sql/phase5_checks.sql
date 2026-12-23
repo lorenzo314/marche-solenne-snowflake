@@ -10,9 +10,9 @@
 -- writes to MONITORING.ALERT_LOG only if it fires; on a healthy platform,
 -- after the 06:00 load, neither does. Everything else is SHOW and SELECT.
 --
--- M09-M11 read SNOWFLAKE.ACCOUNT_USAGE through the views, which lags by up
--- to 8 hours, and need the daily tasks to have run: on a fresh install they
--- FAIL until the day after. Run the file again then.
+-- M09-M11 and M15 read SNOWFLAKE.ACCOUNT_USAGE through the views, which
+-- lags by up to 8 hours, and need the daily tasks to have run: on a fresh
+-- install they FAIL until the day after. Run the file again then.
 --
 -- Output: the LAST result is a table with one line per check and a
 -- PASS/FAIL column. The alert TASK_FAILED puts "FAIL" in the SHOW output
@@ -113,6 +113,15 @@ SET m11 = (
     WHERE run_date >= DATEADD('day', -2, $today_paris) AND state = 'SUCCEEDED'
 );
 
+-- Return values (10_tasks.sql, 11_dbt_tasks.sql): the tasks that set one.
+SET m15 = (
+    SELECT LISTAGG(DISTINCT task_name, ',') WITHIN GROUP (ORDER BY task_name)
+    FROM solenne_admin.monitoring.task_runs
+    WHERE run_date >= DATEADD('day', -2, $today_paris)
+        AND state = 'SUCCEEDED'
+        AND TRY_PARSE_JSON(return_value) IS NOT NULL
+);
+
 -- --- Alerts --------------------------------------------------------------------------------
 SHOW ALERTS IN SCHEMA solenne_admin.monitoring;
 SET qid = LAST_QUERY_ID();
@@ -200,6 +209,11 @@ FROM (
             'M14 fire drill on a healthy platform',
             'NO_LOAD_TODAY:CONDITION_FALSE,TASK_FAILED:CONDITION_FALSE',
             COALESCE($m14, '')
+        ),
+        (
+            'M15 TASK_RUNS: tasks with a JSON return value, last 2 days',
+            'DAILY_GENERATE_FILES,DAILY_LOAD_RAW,DBT_TRIGGER',
+            COALESCE($m15, '')
         )
 )
 ORDER BY check_name;
