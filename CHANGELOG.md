@@ -4,15 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.0-phase5] - 2026-12-23
+
 ### Added
 - Phase 5, operations:
-  - Functional role `SOLENNE_MONITOR` (granted to the platform admin): will own the alerts and the cost and usage views. `EXECUTE ALERT`, `EXECUTE MANAGED ALERT`, and the `SNOWFLAKE` database roles `USAGE_VIEWER` and `ALERT_VIEWER` instead of `IMPORTED PRIVILEGES`. Access roles `SOLENNE_ADMIN.AR_MONITORING_R` / `_RW`; the monitor also reads the run logs (`AR_OPS_R`). Teardown drops the role.
+  - Functional role `SOLENNE_MONITOR` (granted to the platform admin): owns the alerts and the cost and usage views. `EXECUTE ALERT`, `EXECUTE MANAGED ALERT`, and the `SNOWFLAKE` database roles `USAGE_VIEWER` and `ALERT_VIEWER` instead of `IMPORTED PRIVILEGES`. Access roles `SOLENNE_ADMIN.AR_MONITORING_R` / `_RW`; the monitor also reads the run logs (`AR_OPS_R`). Teardown drops the role.
   - `tests/sql/phase5_checks.sql` (M01–M06): the monitor role's privileges and the `MONITORING` access roles.
   - `setup/13_monitoring.sql`, run by `install.sh`: views on `SNOWFLAKE.ACCOUNT_USAGE` in `SOLENNE_ADMIN.MONITORING`, owned by the monitor: `DAILY_CREDITS` (credits per Paris day of the warehouses, the dashboard compute pool and serverless alerts), `QUERY_CREDITS` (per day, warehouse, user and query tag: dbt, dashboard), `TASK_RUNS` (every pipeline task run). Checks M07–M11.
   - Serverless alerts in `SOLENNE_ADMIN.MONITORING`, owned by the monitor, checked at 07:30 Paris: `NO_LOAD_TODAY` (no RAW load added rows today) and `TASK_FAILED` (a pipeline task failed since the last check). Both write to `MONITORING.ALERT_LOG` (no email on a trial account). Checks M12–M14, including a fire drill with `EXECUTE ALERT`.
   - Task return values: `DAILY_GENERATE_FILES`, `DAILY_LOAD_RAW` and `DBT_TRIGGER` call `SYSTEM$SET_RETURN_VALUE` with what the run did, as JSON (days generated, rows added per RAW table, loads consumed), visible in `TASK_HISTORY` and `MONITORING.TASK_RUNS`. Check M15.
   - The dashboard tags its queries (`QUERY_TAG = 'solenne_dashboard'` on the viewer's session), so `MONITORING.QUERY_CREDITS` shows its cost per viewer (workload `dashboard`). Check M10 now expects `dashboard,dbt`.
   - `docs/operations.md`: daily timeline, the views with example queries, the alerts, and drills that make each alert fire. README: section "Operations", design choices, quick start runs `phase5_checks.sql`.
+- README section "How it was built": credit for the AI assistance.
 
 ### Fixed
 - `install.sh`: the final "Next steps" list `phase4_checks.sql` and `phase5_checks.sql`.

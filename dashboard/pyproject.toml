@@ -2,7 +2,7 @@
 # from Snowflake's shared PyPI repository (SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY).
 [project]
 name = "solenne-dashboard"
-version = "0.4.0"
+version = "0.5.0"
 requires-python = ">=3.11"
 # Restricted caller's rights need Streamlit 1.53.1 or later.
 dependencies = ["streamlit[snowflake]==1.53.1"]

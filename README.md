@@ -172,6 +172,10 @@ docs/            roles and access model, security demo, operations
 
 Run the local checks with `pip install sqlfluff ruff pytest "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"`, then `sqlfluff lint setup tests`, `ruff check generator dashboard`, `pytest` and `dbt parse --project-dir dbt --profiles-dir dbt`.
 
+## How it was built
+
+Written with the help of Claude, Anthropic's AI assistant, from the material of a two-day Snowflake course (December 2026). Every step was run and checked on a Snowflake trial account before it was committed.
+
 ## License
 
 [MIT](LICENSE)
