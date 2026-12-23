@@ -14,6 +14,9 @@ MARTS = "SOLENNE_ANALYTICS.MARTS"
 # A caller's-rights session starts on the viewer's DEFAULT warehouse. The app
 # moves it to the BI warehouse, so the dashboard's cost stays in one place.
 WAREHOUSE = "SOLENNE_BI_WH"
+# Every query of the dashboard carries this tag, so its cost per viewer shows
+# in SOLENNE_ADMIN.MONITORING.QUERY_CREDITS (workload 'dashboard').
+QUERY_TAG = "solenne_dashboard"
 
 
 def caller_session():
@@ -23,8 +26,13 @@ def caller_session():
 
 def open_session() -> None:
     """Called at the top of streamlit_app.py on every run: the token behind the
-    caller's-rights connection is short-lived and must be used from the start."""
-    caller_session().use_warehouse(WAREHOUSE)
+    caller's-rights connection is short-lived and must be used from the start.
+    Moves the session to the BI warehouse and tags its queries (the tag is set
+    once per session: Snowpark keeps the value it last set)."""
+    session = caller_session()
+    session.use_warehouse(WAREHOUSE)
+    if session.query_tag != QUERY_TAG:
+        session.query_tag = QUERY_TAG
 
 
 # scope="session": cached results are never shared between viewers, who may see

@@ -91,8 +91,8 @@ SET m08 = (
 
 -- What the views find for the last days (Paris dates). Serverless alerts
 -- are left out of M09: their credits are tiny and appear in ACCOUNT_USAGE up
--- to 3 hours after their first run. The dashboard joins QUERY_CREDITS once
--- it tags its queries.
+-- to 3 hours after their first run. M10 needs someone to have opened the
+-- dashboard in the last 7 days; QUERY_CREDITS lags by up to 8 hours.
 SET today_paris = CONVERT_TIMEZONE('Europe/Paris', CURRENT_TIMESTAMP())::DATE;
 
 SET m09 = (
@@ -193,7 +193,7 @@ FROM (
         ),
         ('M08 AR_MONITORING_R: SELECT on the views', '3', $m08::VARCHAR),
         ('M09 DAILY_CREDITS: sources, last 7 days', 'compute pool,warehouse', COALESCE($m09, '')),
-        ('M10 QUERY_CREDITS: tagged workloads, last 7 days', 'dbt', COALESCE($m10, '')),
+        ('M10 QUERY_CREDITS: tagged workloads, last 7 days', 'dashboard,dbt', COALESCE($m10, '')),
         (
             'M11 TASK_RUNS: tasks that succeeded, last 2 days',
             'DAILY_GENERATE_FILES,DAILY_LOAD_RAW,DBT_BUILD,DBT_SOURCE_FRESHNESS,DBT_TRIGGER',
