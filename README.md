@@ -4,7 +4,7 @@ A complete, runnable Snowflake data platform for a fictional French grocery chai
 
 > **Marché Solenne is a fictional company; all data is synthetic.**
 
-> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users), daily ingestion (simulated source files, history since January 2024, daily task), dbt transformations (staging, core, marts, governance, run after every load) and the Streamlit dashboard (each viewer sees only their regions). Next: operations (alerts, cost views). See [CHANGELOG.md](CHANGELOG.md).
+> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users), daily ingestion (simulated source files, history since January 2024, daily task), dbt transformations (staging, core, marts, governance, run after every load), the Streamlit dashboard (each viewer sees only their regions) and operations (alerts, cost and usage views). Next: optional extras (Cortex sentiment, forecasting and anomaly detection). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture
 
@@ -52,7 +52,10 @@ snow sql -c solenne -f tests/sql/phase2_checks.sql   # loads twice: starts the d
 # wait a few minutes for the dbt graph to finish, then:
 snow sql -c solenne -f tests/sql/phase3_checks.sql
 snow sql -c solenne -f tests/sql/phase4_checks.sql
+snow sql -c solenne -f tests/sql/phase5_checks.sql   # M09–M11, M15: pass the day after
 ```
+
+`phase5_checks.sql` reads the account's usage history, which is hours late, and needs the daily tasks to have run once: its last checks pass the day after the install.
 
 From then on, new data arrives every morning at 06:00 (Paris time) and dbt runs right after the load.
 
@@ -115,6 +118,21 @@ A Streamlit app in `SOLENNE_APPS.DASHBOARDS`, deployed from [dashboard/](dashboa
 
 **Cost.** The app's Python code runs on a one-node compute pool (`SOLENNE_DASHBOARD_POOL`, `CPU_X64_XS`); its queries run on `SOLENNE_BI_WH`. The app is a long-running service: it stops only after three days without a viewer, and the pool then suspends after 5 minutes. A demo account that is opened once therefore pays for about three days of one XS node. Compute pool credits are not covered by the resource monitor. To stop everything at once: `ALTER COMPUTE POOL solenne_dashboard_pool STOP ALL;` (the next viewer starts it again).
 
+## Operations
+
+Everything that watches the platform lives in `SOLENNE_ADMIN.MONITORING`, owned by its own role, `SOLENNE_MONITOR`. That role reads the pipeline's run logs and the account's usage history (the `SNOWFLAKE` database role `USAGE_VIEWER`), and none of the data.
+
+| Object | What it does |
+|---|---|
+| Alert `NO_LOAD_TODAY` | 07:30 Paris: fires if no RAW load added rows today, whatever the cause (task suspended or failed, warehouse stopped by the resource monitor) |
+| Alert `TASK_FAILED` | 07:30 Paris: fires once per failed pipeline task run |
+| `ALERT_LOG` | One row each time an alert fires (a trial account cannot send email) |
+| `DAILY_CREDITS` | Credits per day: each warehouse, the dashboard's compute pool, the serverless alerts |
+| `QUERY_CREDITS` | Credits per day, user and query tag: what dbt costs, what each dashboard viewer costs |
+| `TASK_RUNS` | Every task run, with its duration, error and return value (rows loaded, days generated) |
+
+The alerts are serverless: no warehouse starts for a one-second check. The views read `SNOWFLAKE.ACCOUNT_USAGE`, which can be up to 8 hours late. Queries, and drills that make each alert fire on purpose: [docs/operations.md](docs/operations.md).
+
 ## Teardown
 
 ```bash
@@ -135,7 +153,9 @@ This removes every object the repository created: users, databases, warehouses, 
 - **Event-driven dbt, not a second schedule.** A task graph has one owner, so ingestion and dbt cannot share one without a role that can do both. Instead the loader writes a row to a load log after its last COPY; a stream on that log triggers the transformer's dbt graph. dbt never runs on a half-loaded day, and never waits for a fixed time.
 - **Governance applied by dbt, without gaps.** Marts get the region policy inside `CREATE TABLE` (dbt-snowflake `row_access_policy`), so a rebuilt mart is never readable without it. `dim_customers` is incremental, so its PII tags stay on between builds.
 - **Dashboard queries with the viewer's rights.** Restricted caller's rights (container runtime) instead of owner's rights plus filtering in the app: the security boundary stays in the policies, not in Python code. Python packages come from Snowflake's shared PyPI repository, because trial accounts cannot use external access integrations.
-- **Cost guardrails.** XSMALL warehouses with 60-second auto-suspend, statement timeouts, and one monthly resource monitor (20 credits).
+- **Monitoring with its own role.** Alerts run with their owner's privileges, like tasks. `SOLENNE_MONITOR` can read run logs and usage history and nothing else. It uses the `SNOWFLAKE` database roles `USAGE_VIEWER` and `ALERT_VIEWER` rather than `IMPORTED PRIVILEGES` on the whole `SNOWFLAKE` database, and not `GOVERNANCE_VIEWER`, which would show the text of every query in the account.
+- **Alert on outcomes, once.** `NO_LOAD_TODAY` checks that rows arrived, not that a task ran. `TASK_FAILED` uses the alert's own schedule to report each failure exactly once, allowing for the delay of `ACCOUNT_USAGE`.
+- **Cost guardrails.** XSMALL warehouses with 60-second auto-suspend, statement timeouts, and one monthly resource monitor (20 credits). The cost views cover what the monitor does not: the dashboard's compute pool and the serverless alerts.
 
 ## Repository layout
 
@@ -146,7 +166,7 @@ dbt/             dbt project: seeds, staging, core, marts, tests
 dashboard/       Streamlit app: pages, project definition (snowflake.yml), Python packages
 scripts/         install.sh, deploy_dashboard.sh, teardown.sh
 tests/sql/       checks run after installation
-docs/            roles and access model, security demo
+docs/            roles and access model, security demo, operations
 .github/         CI: sqlfluff, ruff, shellcheck, pytest, dbt parse
 ```
 
