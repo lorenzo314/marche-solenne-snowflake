@@ -198,6 +198,10 @@ Next steps:
        snow sql -c ${connection} -f tests/sql/phase1_checks.sql
        snow sql -c ${connection} -f tests/sql/phase2_checks.sql
        snow sql -c ${connection} -f tests/sql/phase3_checks.sql
+       snow sql -c ${connection} -f tests/sql/phase4_checks.sql
+       snow sql -c ${connection} -f tests/sql/phase5_checks.sql
+     phase5_checks.sql reads usage history, hours late: its last checks
+     (M09-M11, M15) pass the day after the install.
   2. Sign in to Snowsight as DEMO_ANALYST, DEMO_MANAGER_LYON, DEMO_MANAGER_PACA
      or DEMO_DATA_SCIENTIST with the demo password, and open the dashboard
      (Projects > Streamlit > Marché Solenne – sales): each user sees only the

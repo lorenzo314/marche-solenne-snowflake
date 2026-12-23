@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - `docs/operations.md`: daily timeline, the views with example queries, the alerts, and drills that make each alert fire. README: section "Operations", design choices, quick start runs `phase5_checks.sql`.
 
 ### Fixed
+- `install.sh`: the final "Next steps" list `phase4_checks.sql` and `phase5_checks.sql`.
 - `phase5_checks.sql` M14: pick the latest run of each alert in a subquery; `QUALIFY` next to `LISTAGG` failed with 000979.
 
 ### Changed
