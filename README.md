@@ -4,8 +4,6 @@ A complete, runnable Snowflake data platform for a fictional French grocery chai
 
 > **Marché Solenne is a fictional company; all data is synthetic.**
 
-> 🚧 **Work in progress.** Done: core platform (roles, warehouses, databases, grants, policies, users), daily ingestion (simulated source files, history since January 2024, daily task), dbt transformations (staging, core, marts, governance, run after every load), the Streamlit dashboard (each viewer sees only their regions) and operations (alerts, cost and usage views). Next: optional extras (Cortex sentiment, forecasting and anomaly detection). See [CHANGELOG.md](CHANGELOG.md).
-
 ## Architecture
 
 ```
@@ -19,7 +17,7 @@ after every load, task graph owned by SOLENNE_TRANSFORMER (triggered, no schedul
   DBT_TRIGGER ─► DBT_BUILD ─► DBT_SOURCE_FRESHNESS      dbt Projects on Snowflake
   RAW ──► STAGING (views) ──► CORE (incremental facts, dimensions) ──► MARTS (reporting tables)
 consumers
-  Streamlit sales dashboard (row access by region) · ML forecast and anomaly detection (optional)
+  Streamlit sales dashboard (row access by region) · ML and Cortex AI scripts (optional)
 operations
   alerts (no load today, failed task) · resource monitor · cost and usage views
 ```
@@ -134,6 +132,25 @@ Everything that watches the platform lives in `SOLENNE_ADMIN.MONITORING`, owned 
 
 The alerts are serverless: no warehouse starts for a one-second check. The views read `SNOWFLAKE.ACCOUNT_USAGE`, which can be up to 8 hours late. Queries, and drills that make each alert fire on purpose: [docs/operations.md](docs/operations.md).
 
+## Extras: ML and AI, tested against known answers
+
+Three optional scripts in [extras/](extras/), run by the data scientist role in `SOLENNE_APPS.ML`. The simulator knows what happened in its data, so each script compares the model with the truth or with a simple rule, and says so when the model loses.
+
+| Script | Question | Result |
+|---|---|---|
+| `anomaly_detection.sql` (`SNOWFLAKE.ML.ANOMALY_DETECTION`) | Which stores had an abnormally bad week? | Finds the three weeks of the Toulon closure, with 3 false alarms in 559 store-weeks. The model's 99 % interval alone flagged 40 weeks; the script adds a business threshold, chosen on these same data |
+| `sales_forecast.sql` (`SNOWFLAKE.ML.FORECAST`) | Does the model beat "same week last year"? | No. On eight known weeks before Christmas 2026, the average error is 4.3 % for the model and 2.1 % for the simple rule |
+| `review_sentiment.sql` (Cortex `AI_SENTIMENT`, `AI_CLASSIFY`) | What do customers complain about? | Complaint rates within 0.1 point of the true ones. The first version used the aspects of `AI_SENTIMENT`: 39 of the 74 complaints it reported were wrong |
+
+```bash
+snow sql -c solenne -f extras/anomaly_detection.sql
+snow sql -c solenne -f extras/sales_forecast.sql
+snow sql -c solenne -f extras/review_sentiment.sql   # AI credits; see the requirements in the file
+snow sql -c solenne -f tests/sql/phase6_checks.sql   # after all three
+```
+
+The first two use warehouse time only. The third needs Cortex AI: on a trial account, a payment card, and in some regions cross-region inference. It scores each distinct text once (60 texts for about 3 000 reviews), so its cost is negligible; `MONITORING.AI_CREDITS` shows it.
+
 ## Teardown
 
 ```bash
@@ -156,7 +173,7 @@ This removes every object the repository created: users, databases, warehouses, 
 - **Dashboard queries with the viewer's rights.** Restricted caller's rights (container runtime) instead of owner's rights plus filtering in the app: the security boundary stays in the policies, not in Python code. Python packages come from Snowflake's shared PyPI repository, because trial accounts cannot use external access integrations.
 - **Monitoring with its own role.** Alerts run with their owner's privileges, like tasks. `SOLENNE_MONITOR` can read run logs and usage history and nothing else. It uses the `SNOWFLAKE` database roles `USAGE_VIEWER` and `ALERT_VIEWER` rather than `IMPORTED PRIVILEGES` on the whole `SNOWFLAKE` database, and not `GOVERNANCE_VIEWER`, which would show the text of every query in the account.
 - **Alert on outcomes, once.** `NO_LOAD_TODAY` checks that rows arrived, not that a task ran. `TASK_FAILED` uses the alert's own schedule to report each failure exactly once, allowing for the delay of `ACCOUNT_USAGE`.
-- **Cost guardrails.** XSMALL warehouses with 60-second auto-suspend, statement timeouts, and one monthly resource monitor (20 credits). The cost views cover what the monitor does not: the dashboard's compute pool and the serverless alerts.
+- **Cost guardrails.** XSMALL warehouses with 60-second auto-suspend, statement timeouts, and one monthly resource monitor (20 credits). The cost views cover what the monitor does not: the dashboard's compute pool, the serverless alerts and Cortex AI.
 
 ## Repository layout
 

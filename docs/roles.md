@@ -29,7 +29,7 @@ graph BT
 | `SOLENNE_TRANSFORMER` | `SVC_DBT`, dbt task | Reads `SOLENNE_RAW`, builds and owns every model in `SOLENNE_ANALYTICS`, tags PII columns, attaches the region policy. Owns the dbt project object `SOLENNE_ADMIN.OPS.SOLENNE_DBT` and its tasks. |
 | `SOLENNE_ANALYST` | `DEMO_ANALYST` | Reads `CORE` and `MARTS`, all regions. Customer birth dates and home locations are generalised. |
 | `SOLENNE_REGION_MANAGER` | `DEMO_MANAGER_LYON`, `DEMO_MANAGER_PACA` | Sales dashboard and `MARTS`, only for the regions mapped to the user. |
-| `SOLENNE_DATA_SCIENTIST` | `DEMO_DATA_SCIENTIST` | Reads `CORE` and `MARTS` with clear personal data, trains models in `SOLENNE_APPS.ML`. |
+| `SOLENNE_DATA_SCIENTIST` | `DEMO_DATA_SCIENTIST` | Reads `CORE` and `MARTS` with clear personal data, trains models and runs the Cortex AI script (`extras/`) in `SOLENNE_APPS.ML`. |
 | `SOLENNE_DASHBOARD_OWNER` | Dashboard deployment | Owns the Streamlit apps in `SOLENNE_APPS.DASHBOARDS`. Reads no data itself: the app queries the marts with the viewer's privileges (restricted caller's rights, `setup/12_dashboard.sql`). |
 | `SOLENNE_MONITOR` | Alerts | Owns the alerts, the alert log and the cost and usage views in `SOLENNE_ADMIN.MONITORING`. Reads the pipeline run logs in `OPS` and the account's usage history (`SNOWFLAKE.USAGE_VIEWER`); no access to `RAW` or `ANALYTICS`. |
 
