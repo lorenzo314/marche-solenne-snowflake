@@ -7,7 +7,8 @@
 -- Idempotent: every statement uses IF EXISTS.
 --
 -- The repository changes no account parameter, so nothing needs resetting.
--- (If you ran the optional Cortex step of a later phase, see its file.)
+-- The scripts in extras/ do not either. If you set CORTEX_ENABLED_CROSS_REGION
+-- yourself for extras/review_sentiment.sql, it stays as you set it.
 -- =============================================================================
 
 USE ROLE accountadmin;

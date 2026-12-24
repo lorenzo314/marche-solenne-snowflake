@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Phase 6, extras (optional, not run by `install.sh`):
   - `extras/anomaly_detection.sql`: Snowflake ML anomaly detection on weekly sales per store, in `SOLENNE_APPS.ML`, owned by the data scientist role. Trained on the weeks before May 2025, it scores May to July 2025 and lists the abnormally low weeks (Toulon's closure in June 2025). CI lints `extras/`.
   - `extras/sales_forecast.sql`: Snowflake ML forecast of the chain's weekly sales, tested on eight known weeks (26 October to 20 December 2026) against the same week last year. The simple rule wins: 2.1 % average error, 4.3 % for the model.
+  - `extras/review_sentiment.sql`: Cortex `AI_SENTIMENT` on the French review texts, overall and per aspect. Each distinct text is scored once (60 texts for 3 000 reviews). Needs a payment card on a trial account; changes no account parameter.
 - View `MONITORING.AI_CREDITS`: AI credits of the Cortex AI functions, per day, query tag, function and model. `phase5_checks.sql` M07 and M08 expect it.
 
 ### Fixed

@@ -148,7 +148,7 @@ This removes every object the repository created: users, databases, warehouses, 
 - **Functional roles on top of database roles.** Users get one functional role; access is granted per schema through database roles, defined in one file. See [docs/roles.md](docs/roles.md).
 - **Managed access schemas.** Object owners (dbt, the loader) cannot grant access; only the platform admin can.
 - **One environment.** Database names are fixed (`SOLENNE_*`). A DEV/PROD split would prefix them.
-- **Runs on a trial account.** Internal stage only (no cloud bucket), so files are loaded by a scheduled task, not Snowpipe auto-ingest. Cortex AI features are optional, because a trial account needs a payment card for them.
+- **Runs on a trial account.** Internal stage only (no cloud bucket), so files are loaded by a scheduled task, not Snowpipe auto-ingest. Cortex AI is used only in an optional script (`extras/review_sentiment.sql`), because a trial account needs a payment card for it.
 - **Catch-up instead of "yesterday only".** The daily task generates every missing day up to yesterday and COPY loads every new file. If the account is idle for a week, the next run fills the gap; if it runs twice, the second run does nothing.
 - **Least privilege for automation.** The ingestion procedures and tasks are owned by `SOLENNE_LOADER`, which can append to RAW and nothing else. dbt and its tasks are owned by `SOLENNE_TRANSFORMER`, which reads RAW and writes ANALYTICS.
 - **Event-driven dbt, not a second schedule.** A task graph has one owner, so ingestion and dbt cannot share one without a role that can do both. Instead the loader writes a row to a load log after its last COPY; a stream on that log triggers the transformer's dbt graph. dbt never runs on a half-loaded day, and never waits for a fixed time.
@@ -165,7 +165,8 @@ setup/           numbered, idempotent SQL, run in order by scripts/install.sh
 generator/       source-file simulator (Snowflake Python procedure) and its unit tests
 dbt/             dbt project: seeds, staging, core, marts, tests
 dashboard/       Streamlit app: pages, project definition (snowflake.yml), Python packages
-extras/          optional SQL, run by hand after the install: anomaly detection, sales forecast
+extras/          optional SQL, run by hand after the install: anomaly detection, sales forecast,
+                 review sentiment (Cortex AI)
 scripts/         install.sh, deploy_dashboard.sh, teardown.sh
 tests/sql/       checks run after installation
 docs/            roles and access model, security demo, operations
