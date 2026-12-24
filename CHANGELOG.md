@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Phase 6, extras (optional, not run by `install.sh`):
+  - `extras/anomaly_detection.sql`: Snowflake ML anomaly detection on weekly sales per store, in `SOLENNE_APPS.ML`, owned by the data scientist role. Trained on the weeks before May 2025, it scores May to July 2025 and lists the abnormally low weeks (Toulon's closure in June 2025). CI lints `extras/`.
+
 ## [0.5.0-phase5] - 2026-12-23
 
 ### Added

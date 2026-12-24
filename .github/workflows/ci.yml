@@ -20,7 +20,7 @@ jobs:
         run: pip install sqlfluff==4.6.0 ruff pytest
 
       - name: Lint SQL (sqlfluff, Snowflake dialect)
-        run: sqlfluff lint setup tests
+        run: sqlfluff lint setup extras tests
 
       - name: Lint Python (ruff)
         run: |

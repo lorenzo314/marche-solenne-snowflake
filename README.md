@@ -164,13 +164,14 @@ setup/           numbered, idempotent SQL, run in order by scripts/install.sh
 generator/       source-file simulator (Snowflake Python procedure) and its unit tests
 dbt/             dbt project: seeds, staging, core, marts, tests
 dashboard/       Streamlit app: pages, project definition (snowflake.yml), Python packages
+extras/          optional SQL, run by hand after the install: anomaly detection
 scripts/         install.sh, deploy_dashboard.sh, teardown.sh
 tests/sql/       checks run after installation
 docs/            roles and access model, security demo, operations
 .github/         CI: sqlfluff, ruff, shellcheck, pytest, dbt parse
 ```
 
-Run the local checks with `pip install sqlfluff ruff pytest "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"`, then `sqlfluff lint setup tests`, `ruff check generator dashboard`, `pytest` and `dbt parse --project-dir dbt --profiles-dir dbt`.
+Run the local checks with `pip install sqlfluff ruff pytest "dbt-core~=1.11.0" "dbt-snowflake~=1.11.0"`, then `sqlfluff lint setup extras tests`, `ruff check generator dashboard`, `pytest` and `dbt parse --project-dir dbt --profiles-dir dbt`.
 
 ## How it was built
 
