@@ -85,7 +85,7 @@ When an alert fires, its action writes one row to `MONITORING.ALERT_LOG` (one pe
 SELECT logged_at, alert_name, message FROM solenne_admin.monitoring.alert_log ORDER BY logged_at DESC;
 
 -- Every run of the alerts, fired or not (no delay):
-SELECT name, state, scheduled_time, error_message
+SELECT name, state, scheduled_time, sql_error_message
 FROM TABLE(solenne_admin.information_schema.alert_history(
     scheduled_time_range_start => DATEADD('day', -2, CURRENT_TIMESTAMP())))
 WHERE database_name = 'SOLENNE_ADMIN'

@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - View `MONITORING.AI_CREDITS`: AI credits of the Cortex AI functions, per day, query tag, function and model. `phase5_checks.sql` M07 and M08 expect it.
 
 ### Fixed
+- `docs/operations.md`: the alert history query used a column that does not exist (`error_message` instead of `sql_error_message`).
 - `extras/review_sentiment.sql`: the main complaint comes from `AI_CLASSIFY`. The aspects of `AI_SENTIMENT` marked topics the text does not mention as negative: 39 of 74 reported complaints were wrong.
 - `extras/anomaly_detection.sql`: `IS_DROP` also requires sales below half of the expected amount. The 99 % interval alone flagged 7 % of the weeks, 27 of them as drops; the new rule keeps 6, including the three weeks of the Toulon closure.
 
