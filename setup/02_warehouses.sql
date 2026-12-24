@@ -88,7 +88,7 @@ GRANT USAGE ON WAREHOUSE solenne_bi_wh TO ROLE solenne_data_scientist;
 -- history load and exploration. Raise it with:
 --   ALTER RESOURCE MONITOR solenne_monthly_rm SET CREDIT_QUOTA = 40;
 -- Not covered by a resource monitor: Cortex AI functions, serverless tasks,
--- Snowpark Container Services. Phase 5 adds cost views for those.
+-- Snowpark Container Services. The views of 13_monitoring.sql show their cost.
 -- -----------------------------------------------------------------------------
 USE ROLE accountadmin;
 

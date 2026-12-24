@@ -33,7 +33,7 @@ graph BT
 | `SOLENNE_DASHBOARD_OWNER` | Dashboard deployment | Owns the Streamlit apps in `SOLENNE_APPS.DASHBOARDS`. Reads no data itself: the app queries the marts with the viewer's privileges (restricted caller's rights, `setup/12_dashboard.sql`). |
 | `SOLENNE_MONITOR` | Alerts | Owns the alerts, the alert log and the cost and usage views in `SOLENNE_ADMIN.MONITORING`. Reads the pipeline run logs in `OPS` and the account's usage history (`SNOWFLAKE.USAGE_VIEWER`); no access to `RAW` or `ANALYTICS`. |
 
-Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the dbt project, its models and tasks, which `SOLENNE_TRANSFORMER` owns, the ingestion procedures, tasks and load log, which `SOLENNE_LOADER` owns, and the alerts and cost views, which `SOLENNE_MONITOR` owns. A task or an alert runs with its owner's privileges, so each automated job gets only what it needs. Account privileges: `EXECUTE TASK` for the loader and the transformer; `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the platform admin (dashboard); `EXECUTE ALERT` and `EXECUTE MANAGED ALERT` (serverless alerts) for the monitor, which also gets the `SNOWFLAKE` database roles `USAGE_VIEWER` (usage history in `ACCOUNT_USAGE`) and `ALERT_VIEWER` (alert schedule functions) instead of `IMPORTED PRIVILEGES` on the whole `SNOWFLAKE` database.
+Roles are created and owned by `USERADMIN`. Objects are created and owned by `SOLENNE_PLATFORM_ADMIN`, except the dbt project, its models and tasks, which `SOLENNE_TRANSFORMER` owns, the ingestion procedures, tasks and load log, which `SOLENNE_LOADER` owns, and the alerts and cost views, which `SOLENNE_MONITOR` owns. A task or an alert runs with its owner's privileges, so each automated job gets only what it needs. Account privileges: `CREATE DATABASE`, `CREATE WAREHOUSE` and the `APPLY` privileges for masking policies, row access policies and tags for the platform admin, plus `CREATE COMPUTE POOL` and `MANAGE CALLER GRANTS` for the dashboard; `EXECUTE TASK` for the loader and the transformer; `EXECUTE ALERT` and `EXECUTE MANAGED ALERT` (serverless alerts) for the monitor, which also gets the `SNOWFLAKE` database roles `USAGE_VIEWER` (usage history in `ACCOUNT_USAGE`) and `ALERT_VIEWER` (alert schedule functions) instead of `IMPORTED PRIVILEGES` on the whole `SNOWFLAKE` database.
 
 ## Access roles
 
@@ -47,7 +47,7 @@ Roles are created and owned by `USERADMIN`. Objects are created and owned by `SO
 | `SOLENNE_ADMIN` | `AR_OPS_R` / `_RW` | SELECT on the run logs in `OPS` / + CREATE PROCEDURE, TASK, TABLE, STREAM, DBT PROJECT in `OPS`, READ on the code stage |
 | | `AR_MONITORING_R` / `_RW` | SELECT on the alert log and views in `MONITORING` / + CREATE ALERT, TABLE, VIEW |
 
-Each `_RW` role includes its `_R` role. Every privilege is granted on existing objects (`ALL`) and on objects created later (`FUTURE`).
+Each `_RW` role includes its `_R` role. Every privilege is granted on existing objects (`ALL`) and on objects created later (`FUTURE`); for Streamlit apps on future ones only, since the first app is deployed after the grants.
 
 | Functional role | RAW | ANALYTICS | APPS |
 |---|---|---|---|

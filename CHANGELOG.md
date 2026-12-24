@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Docs checked against the code: account privileges of the platform admin and grants on Streamlit apps (`docs/roles.md`), number of views (`docs/operations.md`), customer count, tested region, share of negative reviews and clone address (README), outdated comments in `02_warehouses.sql` and `stg_feedback__reviews.sql`.
+
 ## [0.6.0-phase6] - 2026-12-24
 
 ### Added

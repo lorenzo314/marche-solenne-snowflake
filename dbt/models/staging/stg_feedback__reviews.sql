@@ -1,5 +1,5 @@
 -- Customer reviews, one row per review. The text stays in French (the
--- optional Cortex step of phase 6 scores its sentiment).
+-- optional script extras/review_sentiment.sql scores it).
 SELECT
     review_id,
     ticket_id,

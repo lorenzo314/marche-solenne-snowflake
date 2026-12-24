@@ -13,7 +13,7 @@ How the platform is watched: what runs when, where to look, what the alerts do, 
 
 ## Who can see what
 
-`SOLENNE_MONITOR` owns the alerts, the alert log and the three views. It reads the pipeline's run logs (`OPS`) and the account's usage history through the `SNOWFLAKE` database role `USAGE_VIEWER`. It has no access to RAW or ANALYTICS: the alerts watch the pipeline, not the sales. The views run with their owner's privileges, so a reader only needs `SOLENNE_ADMIN.AR_MONITORING_R`. Today only the platform admin role reads them, because it inherits the monitor role. See [roles.md](roles.md).
+`SOLENNE_MONITOR` owns the alerts, the alert log and the four views. It reads the pipeline's run logs (`OPS`) and the account's usage history through the `SNOWFLAKE` database role `USAGE_VIEWER`. It has no access to RAW or ANALYTICS: the alerts watch the pipeline, not the sales. The views run with their owner's privileges, so a reader only needs `SOLENNE_ADMIN.AR_MONITORING_R`. Today only the platform admin role reads them, because it inherits the monitor role. See [roles.md](roles.md).
 
 The examples below run as the platform admin:
 
@@ -26,7 +26,7 @@ SET today_paris = CONVERT_TIMEZONE('Europe/Paris', CURRENT_TIMESTAMP())::DATE;
 
 ## The views
 
-The views read `SNOWFLAKE.ACCOUNT_USAGE`, which is late. Metering can be up to 3 hours behind, task history up to 45 minutes, query attribution up to 8 hours. Today's figures are incomplete; yesterday's are final. All dates are Paris dates, and only `SOLENNE_` objects are included.
+The views read `SNOWFLAKE.ACCOUNT_USAGE`, which is late. Metering can be up to 3 hours behind, task history up to 45 minutes, query attribution up to 8 hours. Today's figures are incomplete; yesterday's are final. All dates are Paris dates, and only the platform's own objects are included (`AI_CREDITS` recognises its queries by their tag).
 
 | View | One row per | Use it for |
 |---|---|---|

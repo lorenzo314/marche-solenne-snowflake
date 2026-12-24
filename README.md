@@ -37,10 +37,11 @@ operations
 
 ## Quick start
 
-**You need:** a Snowflake account where you have `ACCOUNTADMIN` (a [free trial](https://signup.snowflake.com/) works: Enterprise edition, any cloud and region), the [Snowflake CLI](https://docs.snowflake.com/en/developer-guide/snowflake-cli/installation/installation) (`snow`, version 3.15 or later), `openssl` and `bash`.
+**You need:** a Snowflake account where you have `ACCOUNTADMIN` (a [free trial](https://signup.snowflake.com/) works: Enterprise edition; tested on AWS Europe (Paris)), the [Snowflake CLI](https://docs.snowflake.com/en/developer-guide/snowflake-cli/installation/installation) (`snow`, version 3.15 or later), `openssl` and `bash`.
 
 ```bash
-git clone <this repository> && cd <repository folder>
+git clone https://github.com/lorenzo314/marche-solenne-snowflake.git
+cd marche-solenne-snowflake
 
 # 1. Tell the Snowflake CLI how to reach your account (once).
 snow connection add            # name it e.g. "solenne"; user with ACCOUNTADMIN
@@ -76,7 +77,7 @@ Details: [docs/roles.md](docs/roles.md). A guided tour of what each user sees, i
 
 ## The data
 
-Marché Solenne has 44 stores (Hyper, Super, Proxi) across France, 575 products in 23 sub-categories and about 46 000 loyalty customers. Sales start on 1 January 2024 and continue every day: about 850 000 tickets and 2.8 million ticket lines by the end of 2026, plus a few thousand customer reviews.
+Marché Solenne has 44 stores (Hyper, Super, Proxi) across France, 575 products in 23 sub-categories and about 47 000 loyalty customers. Sales start on 1 January 2024 and continue every day: about 850 000 tickets and 2.8 million ticket lines by the end of 2026, plus a few thousand customer reviews.
 
 The files come from a simulator ([generator/solenne_generator.py](generator/solenne_generator.py)) that plays the chain's till, CRM, catalogue and review systems. It is deterministic: a given day always produces the same files, whether it is generated alone or within a month, so a re-run can never change history. Values are those of a French source system (categories, channels, review text); dbt translates them into English labels for reporting.
 
@@ -93,7 +94,7 @@ Patterns hidden in the data, for the analyses to find:
 | 25 % of loyalty customers stop coming | Last visit per customer |
 | Lyon Confluence opens on 1 March 2025 and takes 30 % of the visits of Lyon Part-Dieu and Villeurbanne | Store sales before and after |
 | Toulon closed for works from 2 to 22 June 2025 | Daily sales by store, anomaly detection |
-| Toulon and Amiens get many more negative reviews | Ratings and review sentiment by store |
+| Toulon and Amiens get more negative reviews (about 30 % against 21 %) | Ratings and review sentiment by store |
 | 2 % of customers without home coordinates | Data quality tests |
 
 ## The models
