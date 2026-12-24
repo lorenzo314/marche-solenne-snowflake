@@ -188,10 +188,10 @@ FROM (
         ('M06 AR_MONITORING_RW granted to', 'SOLENNE_MONITOR', COALESCE($m06, '')),
         (
             'M07 views and their owner',
-            'DAILY_CREDITS:SOLENNE_MONITOR,QUERY_CREDITS:SOLENNE_MONITOR,TASK_RUNS:SOLENNE_MONITOR',
+            'AI_CREDITS:SOLENNE_MONITOR,DAILY_CREDITS:SOLENNE_MONITOR,QUERY_CREDITS:SOLENNE_MONITOR,TASK_RUNS:SOLENNE_MONITOR',
             COALESCE($m07, '')
         ),
-        ('M08 AR_MONITORING_R: SELECT on the views', '3', $m08::VARCHAR),
+        ('M08 AR_MONITORING_R: SELECT on the views', '4', $m08::VARCHAR),
         ('M09 DAILY_CREDITS: sources, last 7 days', 'compute pool,warehouse', COALESCE($m09, '')),
         ('M10 QUERY_CREDITS: tagged workloads, last 7 days', 'dashboard,dbt', COALESCE($m10, '')),
         (

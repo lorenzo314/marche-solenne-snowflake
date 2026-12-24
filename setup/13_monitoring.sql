@@ -7,6 +7,8 @@
 --                   the dashboard compute pool, serverless alerts
 --   QUERY_CREDITS   warehouse credits of individual queries, per day, user
 --                   and query tag: dbt (query_tag solenne_dbt), the dashboard
+--   AI_CREDITS      AI credits of the Cortex AI functions (extras/), per day,
+--                   query tag, function and model
 --   TASK_RUNS       every run of the pipeline tasks: state, duration, error,
 --                   return value
 --   NO_LOAD_TODAY   alert, 07:30 Paris: no RAW load added rows today
@@ -26,8 +28,7 @@
 -- Today's figures are therefore incomplete.
 --
 -- Not shown: storage (a few MB here), cloud services credits (billed only
--- above 10% of the day's warehouse credits; see METERING_DAILY_HISTORY),
--- Cortex AI (phase 6).
+-- above 10% of the day's warehouse credits; see METERING_DAILY_HISTORY).
 --
 -- Every view keeps SOLENNE objects only: the account may hold other work.
 -- Days are Paris days, whatever the session time zone.
@@ -120,6 +121,39 @@ SELECT
     COUNT(*) AS query_count,
     SUM(credits)::NUMBER(38, 6) AS credits
 FROM queries
+GROUP BY ALL;
+
+-- -----------------------------------------------------------------------------
+-- AI_CREDITS: what the Cortex AI functions cost, on top of the warehouse that
+-- runs the query. A view of its own, not a source of DAILY_CREDITS: AI credits
+-- have their own price, so adding them to warehouse credits would be wrong.
+-- The source has no database name; the query tags of this repository (all start
+-- with solenne_) tell its queries apart. Empty until extras/review_sentiment.sql
+-- has run.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW solenne_admin.monitoring.ai_credits
+    COMMENT = 'Marché Solenne: AI credits of Cortex AI functions per Paris day, query tag, function and model. Source ACCOUNT_USAGE. AI credits are not priced like warehouse credits.'
+AS
+WITH calls AS (
+    SELECT
+        query_tag,
+        function_name,
+        model_name,
+        query_id,
+        credits,
+        CONVERT_TIMEZONE('Europe/Paris', start_time)::DATE AS usage_date
+    FROM snowflake.account_usage.cortex_ai_functions_usage_history
+    WHERE STARTSWITH(query_tag, 'solenne_')
+)
+
+SELECT
+    usage_date,
+    query_tag,
+    function_name,
+    model_name,
+    COUNT(DISTINCT query_id) AS query_count,
+    SUM(credits)::NUMBER(38, 9) AS ai_credits
+FROM calls
 GROUP BY ALL;
 
 -- -----------------------------------------------------------------------------

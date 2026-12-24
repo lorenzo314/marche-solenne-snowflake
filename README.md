@@ -129,6 +129,7 @@ Everything that watches the platform lives in `SOLENNE_ADMIN.MONITORING`, owned 
 | `ALERT_LOG` | One row each time an alert fires (a trial account cannot send email) |
 | `DAILY_CREDITS` | Credits per day: each warehouse, the dashboard's compute pool, the serverless alerts |
 | `QUERY_CREDITS` | Credits per day, user and query tag: what dbt costs, what each dashboard viewer costs |
+| `AI_CREDITS` | AI credits per day and function, for the optional Cortex script in `extras/` |
 | `TASK_RUNS` | Every task run, with its duration, error and return value (rows loaded, days generated) |
 
 The alerts are serverless: no warehouse starts for a one-second check. The views read `SNOWFLAKE.ACCOUNT_USAGE`, which can be up to 8 hours late. Queries, and drills that make each alert fire on purpose: [docs/operations.md](docs/operations.md).

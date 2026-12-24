@@ -32,6 +32,7 @@ The views read `SNOWFLAKE.ACCOUNT_USAGE`, which is late. Metering can be up to 3
 |---|---|---|
 | `DAILY_CREDITS` | day × source × object | The bill: warehouses, the dashboard compute pool, serverless alerts |
 | `QUERY_CREDITS` | day × warehouse × user × query tag | Who used the warehouses: dbt (`solenne_dbt`), the dashboard per viewer (`solenne_dashboard`) |
+| `AI_CREDITS` | day × query tag × function × model | Cortex AI functions (`extras/`), in AI credits. They have their own price, so do not add them to the other views |
 | `TASK_RUNS` | task run | What ran, how long it took, why it failed, what it did (`RETURN_VALUE`) |
 
 Credits per source over the last 30 days:
@@ -67,7 +68,7 @@ ORDER BY scheduled_time;
 
 `DAILY_GENERATE_FILES`, `DAILY_LOAD_RAW` and `DBT_TRIGGER` set a JSON return value with `SYSTEM$SET_RETURN_VALUE`: the days generated, the rows added to each RAW table, and the loads consumed. Without that call, `RETURN_VALUE` stays empty whatever the procedure returns. The two dbt tasks run `EXECUTE DBT PROJECT` and cannot set one; their results are on the dbt project's page in Snowsight. For the last few minutes, read `TABLE(solenne_admin.information_schema.task_history(...))` instead, which has no delay.
 
-Not covered: storage (a few MB), cloud services credits (billed only above 10% of the day's warehouse credits), and Cortex AI (phase 6).
+Not covered: storage (a few MB) and cloud services credits (billed only above 10% of the day's warehouse credits).
 
 ## The alerts
 
