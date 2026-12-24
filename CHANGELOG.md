@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - `extras/review_sentiment.sql`: Cortex AI on the French review texts: overall sentiment (`AI_SENTIMENT`) and main complaint (`AI_CLASSIFY`), checked against the known answers of the simulator. Each distinct text is scored once (60 texts for 3 000 reviews). Needs a payment card on a trial account; changes no account parameter.
   - `tests/sql/phase6_checks.sql` (X01–X10): the extras, their owner and readers, and their results against the known answers in the data.
   - README section "Extras": the three scripts and their results. The "work in progress" banner is gone.
+  - README: screenshots of the dashboard as three demo users (`docs/images/`).
 - View `MONITORING.AI_CREDITS`: AI credits of the Cortex AI functions, per day, query tag, function and model. `phase5_checks.sql` M07 and M08 expect it.
 
 ### Fixed

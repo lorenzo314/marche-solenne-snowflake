@@ -4,6 +4,12 @@ A complete, runnable Snowflake data platform for a fictional French grocery chai
 
 > **Marché Solenne is a fictional company; all data is synthetic.**
 
+**One dashboard, two users.** The analyst sees all 12 regions, the regional manager only their own. The app filters nothing: a row access policy in Snowflake decides.
+
+![Sales overview page signed in as DEMO_ANALYST: 12 regions, 39.6 million euros of sales](docs/images/overview_analyst.png)
+
+![The same page signed in as DEMO_MANAGER_LYON: one region, Auvergne-Rhône-Alpes, 6.6 million euros of sales](docs/images/overview_manager_lyon.png)
+
 ## Architecture
 
 ```
@@ -74,6 +80,8 @@ Marché Solenne has 44 stores (Hyper, Super, Proxi) across France, 575 products 
 
 The files come from a simulator ([generator/solenne_generator.py](generator/solenne_generator.py)) that plays the chain's till, CRM, catalogue and review systems. It is deterministic: a given day always produces the same files, whether it is generated alone or within a month, so a re-run can never change history. Values are those of a French source system (categories, channels, review text); dbt translates them into English labels for reporting.
 
+The simulator keeps some things simple. Every store draws its baskets from the same distribution, so the average basket is about 46 € everywhere, from convenience stores to hypermarkets: stores differ by their number of customers.
+
 Patterns hidden in the data, for the analyses to find:
 
 | Pattern | Where to look |
@@ -111,6 +119,14 @@ A Streamlit app in `SOLENNE_APPS.DASHBOARDS`, deployed from [dashboard/](dashboa
 | Categories | Monthly sales by category; seasonality of each sub-category (toys in November–December, garden in spring); private-label share of sales and of units |
 | Reviews | Average rating and share of negative reviews by month; stores with the most negative reviews |
 | Customers | Loyalty customers in RFM segments (champions, loyal, lapsed…) computed in Snowflake; segments by age band |
+
+Toulon, seen by the manager of its region: three weeks without sales in June 2025.
+
+![Store detail page for Toulon, weekly sales from April to August 2025, at zero for three weeks in June](docs/images/store_toulon.png)
+
+Seasonality of each sub-category: toys in November–December, garden from March to June.
+
+![Categories page: heatmap of monthly sales by sub-category](docs/images/categories_seasonality.png)
 
 **Every query runs as the viewer.** A Streamlit app normally runs with its owner's rights, so a row access policy inside it sees the owner, not the person looking at the app: a classic pitfall. This app runs on the container runtime and queries through a *restricted caller's-rights* connection: Snowflake runs each query as the viewer, so the region policy and the masking apply to them, and the app filters nothing itself. The owner role has no data access at all. Details and the alternatives: [docs/security_demo.md](docs/security_demo.md).
 
@@ -186,7 +202,7 @@ extras/          optional SQL, run by hand after the install: anomaly detection,
                  review sentiment (Cortex AI)
 scripts/         install.sh, deploy_dashboard.sh, teardown.sh
 tests/sql/       checks run after installation
-docs/            roles and access model, security demo, operations
+docs/            roles and access model, security demo, operations, screenshots
 .github/         CI: sqlfluff, ruff, shellcheck, pytest, dbt parse
 ```
 
