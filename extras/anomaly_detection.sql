@@ -84,8 +84,10 @@ WHERE week_start >= '2025-05-01'
 
 -- -----------------------------------------------------------------------------
 -- Train, then score. An empty LABEL_COLNAME means unsupervised: no past week is
--- marked as abnormal. prediction_interval 0.99: about 1 normal week in 100 falls
--- outside the bounds by chance.
+-- marked as abnormal. prediction_interval 0.99 should leave about 1 normal week
+-- in 100 outside the bounds. In practice it flagged 40 weeks out of 559 (7 %)
+-- when this script was tested: with 70 weeks of history per store, the bounds
+-- are too narrow. A flag alone is therefore not enough to call a week abnormal.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE SNOWFLAKE.ML.ANOMALY_DETECTION weekly_sales_detector(
     INPUT_DATA => TABLE(anomaly_training_weeks),
@@ -95,10 +97,13 @@ CREATE OR REPLACE SNOWFLAKE.ML.ANOMALY_DETECTION weekly_sales_detector(
     LABEL_COLNAME => ''
 );
 
--- The function flags unusually high weeks too. IS_DROP keeps the low ones: they
--- are what a closed store or a missing file looks like.
+-- IS_DROP adds a business threshold to the statistical one: below the lower
+-- bound AND less than half of the expected sales. That is what a closed store or
+-- a missing file looks like. In the test it cut 27 low weeks to 6, Toulon's 3
+-- among them. The threshold was chosen after seeing those results: on real data,
+-- set it with the people who will handle the alarms.
 CREATE OR REPLACE TABLE solenne_apps.ml.weekly_sales_anomalies
-COMMENT = 'Actual and expected weekly sales per store, May to July 2025; IS_DROP marks abnormally low weeks'
+COMMENT = 'Actual and expected weekly sales per store, May to July 2025; IS_DROP marks weeks below the lower bound and below half of the expected sales'
 AS
 WITH scored AS (
     SELECT
@@ -128,7 +133,9 @@ SELECT
     s.lower_bound,
     s.upper_bound,
     s.is_anomaly,
-    s.is_anomaly AND s.sales_amount < s.lower_bound AS is_drop
+    s.is_anomaly
+    AND s.sales_amount < s.lower_bound
+    AND s.sales_amount < 0.5 * s.expected_amount AS is_drop
 FROM scored AS s
 INNER JOIN solenne_apps.ml.weekly_store_sales AS w
     ON s.store_id = w.store_id AND s.week_start = w.week_start;
