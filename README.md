@@ -164,7 +164,7 @@ setup/           numbered, idempotent SQL, run in order by scripts/install.sh
 generator/       source-file simulator (Snowflake Python procedure) and its unit tests
 dbt/             dbt project: seeds, staging, core, marts, tests
 dashboard/       Streamlit app: pages, project definition (snowflake.yml), Python packages
-extras/          optional SQL, run by hand after the install: anomaly detection
+extras/          optional SQL, run by hand after the install: anomaly detection, sales forecast
 scripts/         install.sh, deploy_dashboard.sh, teardown.sh
 tests/sql/       checks run after installation
 docs/            roles and access model, security demo, operations
