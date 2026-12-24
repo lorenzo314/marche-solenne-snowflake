@@ -21,6 +21,13 @@
 -- Why a baseline: an error of 5 % means little alone. The same week last year
 -- costs nothing to compute, so a model is only worth running if it beats it.
 --
+-- Result (24 December 2026): it does not. Average weekly error 4.3 % for the
+-- model, 2.1 % for the same week last year; both are too low in total (-3.2 % and
+-- -1.9 %). The chain's year repeats itself closely and the model has seen only
+-- two Decembers. This is one test on eight weeks, not a verdict on the function.
+-- The model was not tuned afterwards: tuning it on the weeks used to judge it
+-- would make the comparison meaningless.
+--
 -- Cost: warehouse time only (SOLENNE_DS_WH, covered by the resource monitor),
 -- no AI credits. The query tag solenne_ml shows it in MONITORING.QUERY_CREDITS.
 -- =============================================================================
