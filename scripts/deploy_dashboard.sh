@@ -7,7 +7,7 @@
 # Usage:
 #   scripts/deploy_dashboard.sh -c <connection>
 #
-#   <connection>  Snowflake CLI connection of the installer (Snowflake CLI 3.14
+#   <connection>  Snowflake CLI connection of the installer (Snowflake CLI 3.15
 #                 or later, for container-runtime apps).
 #
 # Two steps, always together: `snow streamlit deploy` (snowflake.yml has no

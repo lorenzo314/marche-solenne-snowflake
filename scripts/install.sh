@@ -9,7 +9,7 @@
 #   scripts/install.sh -c <connection>
 #
 #   <connection>  a Snowflake CLI connection (see `snow connection list`) whose
-#                 user has the ACCOUNTADMIN role. Snowflake CLI 3.13 or later.
+#                 user has the ACCOUNTADMIN role. Snowflake CLI 3.15 or later.
 #
 # Environment:
 #   SOLENNE_DEMO_PASSWORD  password for the four demo users. If unset, you are
@@ -68,12 +68,12 @@ for tool in snow openssl; do
     exit 1
   }
 done
-snow dbt --help >/dev/null 2>&1 || {
-  echo "This Snowflake CLI has no 'snow dbt' commands: version 3.13 or later is required." >&2
-  exit 1
-}
 # Snowflake CLI 3.15 needs this flag for --dbt-version; later versions ignore it.
 export SNOWFLAKE_CLI_FEATURES_ENABLE_DBT_VERSION=true
+snow dbt deploy --help 2>&1 | grep -e '--dbt-version' >/dev/null || {
+  echo "This Snowflake CLI has no 'snow dbt deploy --dbt-version': version 3.15 or later is required." >&2
+  exit 1
+}
 
 # --- Service user key pairs -----------------------------------------------------
 # One RSA key pair per service user, created once and kept in .keys/
